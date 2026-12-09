@@ -364,6 +364,9 @@ class GitHubTransport:
             if next_target is None:
                 break
             response = await self.get_response(next_target, params=current_params)
+            if response.status_code == 204 or not response.content:
+                yield [], page_num, False
+                break
             try:
                 payload = response.json()
             except ValueError as exc:
