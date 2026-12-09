@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 from types import TracebackType
 from typing import Any, Literal, TypeVar
@@ -15,7 +16,10 @@ from reexist.intelligence.github.models import (
     GitHubCommit,
     GitHubContributor,
     GitHubFork,
+    GitHubIssue,
+    GitHubIssueComment,
     GitHubPaginationInfo,
+    GitHubPullRequest,
     GitHubRelease,
     GitHubRepository,
     GitHubRepositorySearchResult,
@@ -182,6 +186,7 @@ class GitHubClient:
         per_page: int | None = None,
         max_pages: int | None = None,
         max_items: int | None = None,
+        item_filter: Callable[[_ModelT], bool] | None = None,
     ) -> list[_ModelT]:
         query_params: dict[str, str | int] = dict(params or {})
         query_params["per_page"] = min(100, per_page or self.config.per_page)
@@ -195,7 +200,10 @@ class GitHubClient:
             if not isinstance(payload, list):
                 raise GitHubResponseError(f"Expected JSON list from {path}.")
             for raw_item in payload:
-                collected.append(model_cls.model_validate(raw_item))
+                item = model_cls.model_validate(raw_item)
+                if item_filter is not None and not item_filter(item):
+                    continue
+                collected.append(item)
                 if max_items is not None and len(collected) >= max_items:
                     return collected
             if not payload:
@@ -298,6 +306,96 @@ class GitHubClient:
             f"/repos/{owner}/{repo}/forks",
             GitHubFork,
             params={"sort": sort},
+            per_page=per_page,
+            max_pages=max_pages,
+            max_items=max_items,
+        )
+
+    async def list_issues(
+        self,
+        full_name: str,
+        *,
+        state: Literal["open", "closed", "all"] = "all",
+        sort: Literal["created", "updated", "comments"] = "updated",
+        direction: Literal["asc", "desc"] = "desc",
+        since: datetime | None = None,
+        include_pull_requests: bool = False,
+        per_page: int | None = None,
+        max_pages: int | None = None,
+        max_items: int | None = None,
+    ) -> list[GitHubIssue]:
+        """Retrieve bounded repository issues, distinguishing PRs from GitHub's issues API."""
+        owner, repo = parse_repo_slug(full_name)
+        params: dict[str, str | int] = {
+            "state": state,
+            "sort": sort,
+            "direction": direction,
+        }
+        if since is not None:
+            if since.tzinfo is None:
+                raise ValueError("since timestamp must be timezone-aware.")
+            params["since"] = since.isoformat()
+
+        return await self._collect_paginated(
+            f"/repos/{owner}/{repo}/issues",
+            GitHubIssue,
+            params=params,
+            per_page=per_page,
+            max_pages=max_pages,
+            max_items=max_items,
+            item_filter=None if include_pull_requests else (lambda item: not item.is_pull_request),
+        )
+
+    async def list_issue_comments(
+        self,
+        full_name: str,
+        issue_number: int,
+        *,
+        since: datetime | None = None,
+        per_page: int | None = None,
+        max_pages: int | None = None,
+        max_items: int | None = None,
+    ) -> list[GitHubIssueComment]:
+        """Retrieve bounded comments for a specific repository issue."""
+        owner, repo = parse_repo_slug(full_name)
+        if issue_number < 1:
+            raise ValueError("issue_number must be >= 1.")
+        params: dict[str, str | int] = {}
+        if since is not None:
+            if since.tzinfo is None:
+                raise ValueError("since timestamp must be timezone-aware.")
+            params["since"] = since.isoformat()
+
+        comments = await self._collect_paginated(
+            f"/repos/{owner}/{repo}/issues/{issue_number}/comments",
+            GitHubIssueComment,
+            params=params,
+            per_page=per_page,
+            max_pages=max_pages,
+            max_items=max_items,
+        )
+        for comment in comments:
+            if comment.issue_number is None:
+                comment.issue_number = issue_number
+        return comments
+
+    async def list_pull_requests(
+        self,
+        full_name: str,
+        *,
+        state: Literal["open", "closed", "all"] = "all",
+        sort: Literal["created", "updated", "popularity", "long-running"] = "updated",
+        direction: Literal["asc", "desc"] = "desc",
+        per_page: int | None = None,
+        max_pages: int | None = None,
+        max_items: int | None = None,
+    ) -> list[GitHubPullRequest]:
+        """Retrieve bounded pull requests for a repository."""
+        owner, repo = parse_repo_slug(full_name)
+        return await self._collect_paginated(
+            f"/repos/{owner}/{repo}/pulls",
+            GitHubPullRequest,
+            params={"state": state, "sort": sort, "direction": direction},
             per_page=per_page,
             max_pages=max_pages,
             max_items=max_items,
