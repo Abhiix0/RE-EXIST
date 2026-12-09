@@ -9,10 +9,10 @@ description = "RE:EXIST — Single-agent software opportunity intelligence with 
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "httpx>=0.28,<1.0",
     "pydantic>=2.10,<3.0",
 ]
 # Proposed runtime dependencies (deferred until corresponding phases):
-# - httpx (HTTP client for GitHub, PyPI, deps.dev, OSV, web fetching)
 # - pydantic-ai (single-agent orchestration)
 # - typer (CLI framework)
 # - rich (terminal formatting and dossiers)
