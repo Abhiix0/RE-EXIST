@@ -40,6 +40,15 @@ from reexist.intelligence.github.models import (
     parse_repo_slug,
     validate_repo_path,
 )
+from reexist.intelligence.github.provenance import (
+    GitHubProvenanceMetadata,
+    GitHubRepositorySnapshot,
+    collect_repository_snapshot,
+    commit_to_evidence,
+    issue_to_evidence,
+    repository_to_evidence,
+    to_investigation_error,
+)
 from reexist.intelligence.github.transport import GitHubRateLimitState, GitHubTransport
 
 __all__ = [
@@ -63,6 +72,7 @@ __all__ = [
     "GitHubNotFoundError",
     "GitHubPaginationInfo",
     "GitHubPermissionError",
+    "GitHubProvenanceMetadata",
     "GitHubPullRequest",
     "GitHubQueryError",
     "GitHubRateLimitError",
@@ -71,12 +81,18 @@ __all__ = [
     "GitHubRelease",
     "GitHubRepository",
     "GitHubRepositorySearchResult",
+    "GitHubRepositorySnapshot",
     "GitHubResponseError",
     "GitHubTimeoutError",
     "GitHubTransport",
     "GitHubTransportError",
     "GitHubTree",
     "GitHubTreeEntry",
+    "collect_repository_snapshot",
+    "commit_to_evidence",
+    "issue_to_evidence",
     "parse_repo_slug",
+    "repository_to_evidence",
+    "to_investigation_error",
     "validate_repo_path",
 ]
