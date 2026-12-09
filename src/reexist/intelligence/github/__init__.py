@@ -38,6 +38,7 @@ from reexist.intelligence.github.models import (
     GitHubTree,
     GitHubTreeEntry,
     parse_repo_slug,
+    validate_repo_path,
 )
 from reexist.intelligence.github.transport import GitHubRateLimitState, GitHubTransport
 
@@ -77,4 +78,5 @@ __all__ = [
     "GitHubTree",
     "GitHubTreeEntry",
     "parse_repo_slug",
+    "validate_repo_path",
 ]

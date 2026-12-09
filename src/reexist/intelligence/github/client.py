@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 from collections.abc import Callable
 from datetime import datetime
 from types import TracebackType
@@ -15,15 +17,19 @@ from reexist.intelligence.github.errors import GitHubQueryError, GitHubResponseE
 from reexist.intelligence.github.models import (
     GitHubCommit,
     GitHubContributor,
+    GitHubFileContent,
     GitHubFork,
     GitHubIssue,
     GitHubIssueComment,
+    GitHubLicenseInfo,
     GitHubPaginationInfo,
     GitHubPullRequest,
     GitHubRelease,
     GitHubRepository,
     GitHubRepositorySearchResult,
+    GitHubTree,
     parse_repo_slug,
+    validate_repo_path,
 )
 from reexist.intelligence.github.transport import GitHubRateLimitState, GitHubTransport
 
@@ -399,4 +405,133 @@ class GitHubClient:
             per_page=per_page,
             max_pages=max_pages,
             max_items=max_items,
+        )
+
+    def _decode_content_payload(
+        self,
+        payload: dict[str, Any],
+    ) -> tuple[str | None, bool, bool]:
+        """Safely decode bounded base64 text content without following external URLs."""
+        item_type = str(payload.get("type", "file"))
+        size = int(payload.get("size", 0) or 0)
+        encoding = payload.get("encoding")
+        raw_content = payload.get("content")
+
+        if item_type in {"symlink", "submodule"}:
+            return None, False, False
+
+        if size > self.config.max_decoded_file_bytes:
+            return None, False, True
+
+        if encoding != "base64" or not isinstance(raw_content, str):
+            return None, False, False
+
+        try:
+            raw_bytes = base64.b64decode(raw_content.encode("ascii"), validate=False)
+        except (ValueError, binascii.Error):
+            return None, False, False
+
+        if len(raw_bytes) > self.config.max_decoded_file_bytes:
+            return None, False, True
+
+        if b"\x00" in raw_bytes:
+            return None, True, False
+
+        try:
+            return raw_bytes.decode("utf-8"), False, False
+        except UnicodeDecodeError:
+            return None, True, False
+
+    async def get_repository_tree(
+        self,
+        full_name: str,
+        *,
+        ref: str = "HEAD",
+        recursive: bool = True,
+    ) -> GitHubTree:
+        """Retrieve a repository git tree, preserving truncation, symlinks, and submodules."""
+        owner, repo = parse_repo_slug(full_name)
+        cleaned_ref = ref.strip()
+        if not cleaned_ref or ".." in cleaned_ref or "\x00" in cleaned_ref:
+            raise ValueError(f"Invalid git reference {ref!r}.")
+        params: dict[str, str | int] = {"recursive": 1} if recursive else {}
+        payload = await self._transport.get_json(
+            f"/repos/{owner}/{repo}/git/trees/{cleaned_ref}",
+            params=params,
+        )
+        if not isinstance(payload, dict):
+            raise GitHubResponseError("Expected JSON object from GitHub git tree endpoint.")
+        return GitHubTree.model_validate(payload)
+
+    async def get_file_content(
+        self,
+        full_name: str,
+        path: str,
+        *,
+        ref: str | None = None,
+    ) -> GitHubFileContent:
+        """Retrieve and safely decode a bounded file from a repository."""
+        owner, repo = parse_repo_slug(full_name)
+        clean_path = validate_repo_path(path)
+        params: dict[str, str | int] = {"ref": ref.strip()} if ref and ref.strip() else {}
+        payload = await self._transport.get_json(
+            f"/repos/{owner}/{repo}/contents/{clean_path}",
+            params=params,
+        )
+        if isinstance(payload, list):
+            raise GitHubQueryError(
+                "Target path refers to a directory, not a file.", status_code=400
+            )
+        if not isinstance(payload, dict):
+            raise GitHubResponseError("Expected JSON object from GitHub contents endpoint.")
+
+        decoded_text, is_binary, oversized = self._decode_content_payload(payload)
+        return GitHubFileContent.model_validate(
+            {
+                **payload,
+                "decoded_text": decoded_text,
+                "is_binary": is_binary,
+                "truncated_or_oversized": oversized,
+            }
+        )
+
+    async def get_readme(
+        self,
+        full_name: str,
+        *,
+        ref: str | None = None,
+    ) -> GitHubFileContent:
+        """Retrieve and safely decode the repository README."""
+        owner, repo = parse_repo_slug(full_name)
+        params: dict[str, str | int] = {"ref": ref.strip()} if ref and ref.strip() else {}
+        payload = await self._transport.get_json(
+            f"/repos/{owner}/{repo}/readme",
+            params=params,
+        )
+        if not isinstance(payload, dict):
+            raise GitHubResponseError("Expected JSON object from GitHub readme endpoint.")
+
+        decoded_text, is_binary, oversized = self._decode_content_payload(payload)
+        return GitHubFileContent.model_validate(
+            {
+                **payload,
+                "decoded_text": decoded_text,
+                "is_binary": is_binary,
+                "truncated_or_oversized": oversized,
+            }
+        )
+
+    async def get_license(self, full_name: str) -> GitHubLicenseInfo:
+        """Retrieve detected license metadata and decoded license text."""
+        owner, repo = parse_repo_slug(full_name)
+        payload = await self._transport.get_json(f"/repos/{owner}/{repo}/license")
+        if not isinstance(payload, dict):
+            raise GitHubResponseError("Expected JSON object from GitHub license endpoint.")
+
+        decoded_text, _is_binary, _oversized = self._decode_content_payload(payload)
+        return GitHubLicenseInfo.model_validate(
+            {
+                **payload,
+                "decoded_text": decoded_text,
+            }
         )

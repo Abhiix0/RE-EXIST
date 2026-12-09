@@ -26,6 +26,19 @@ def parse_repo_slug(full_name: str) -> tuple[str, str]:
     return owner, repo
 
 
+def validate_repo_path(path: str) -> str:
+    """Validate a repository-relative file path against traversal and unsafe characters."""
+    cleaned = path.strip()
+    if not cleaned:
+        raise ValueError("Repository path must not be empty.")
+    if cleaned.startswith("/") or "\\" in cleaned or "\x00" in cleaned:
+        raise ValueError(f"Unsafe repository path {path!r}.")
+    segments = cleaned.split("/")
+    if any(seg in {"", ".", ".."} for seg in segments):
+        raise ValueError(f"Invalid path traversal or empty segment in {path!r}.")
+    return cleaned
+
+
 class GitHubApiModel(BaseModel):
     """Base model for external GitHub API payloads (forward-compatible extra='ignore')."""
 
@@ -280,6 +293,12 @@ class GitHubTree(GitHubApiModel):
 class GitHubFileContent(GitHubApiModel):
     """Typed repository file metadata and safely decoded text content."""
 
+    model_config = ConfigDict(
+        extra="ignore",
+        str_strip_whitespace=False,
+        populate_by_name=True,
+    )
+
     name: str = Field(min_length=1)
     path: str = Field(min_length=1)
     sha: str = Field(min_length=7)
@@ -294,6 +313,12 @@ class GitHubFileContent(GitHubApiModel):
 
 class GitHubLicenseInfo(GitHubApiModel):
     """Typed response for a repository's detected license file."""
+
+    model_config = ConfigDict(
+        extra="ignore",
+        str_strip_whitespace=False,
+        populate_by_name=True,
+    )
 
     name: str = Field(min_length=1)
     path: str = Field(min_length=1)
@@ -324,4 +349,5 @@ __all__ = [
     "GitHubTree",
     "GitHubTreeEntry",
     "parse_repo_slug",
+    "validate_repo_path",
 ]
