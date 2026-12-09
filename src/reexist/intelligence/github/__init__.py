@@ -1,5 +1,6 @@
 """Read-only GitHub intelligence client package for AFTERLIFE."""
 
+from reexist.intelligence.github.client import GitHubClient
 from reexist.intelligence.github.config import (
     DEFAULT_GITHUB_API_URL,
     DEFAULT_GITHUB_API_VERSION,
@@ -46,6 +47,7 @@ __all__ = [
     "GitHubActor",
     "GitHubAuthenticationError",
     "GitHubBudgetExhaustedError",
+    "GitHubClient",
     "GitHubClientError",
     "GitHubCommit",
     "GitHubConfig",
