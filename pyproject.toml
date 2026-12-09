@@ -1,0 +1,80 @@
+[build-system]
+requires = ["hatchling>=1.26,<2.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "reexist"
+version = "0.1.0"
+description = "RE:EXIST — Single-agent software opportunity intelligence with BEFORELIFE and AFTERLIFE foundations."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.10,<3.0",
+]
+# Proposed runtime dependencies (deferred until corresponding phases):
+# - httpx (HTTP client for GitHub, PyPI, deps.dev, OSV, web fetching)
+# - pydantic-ai (single-agent orchestration)
+# - typer (CLI framework)
+# - rich (terminal formatting and dossiers)
+# - trafilatura (web content extraction)
+# - tree-sitter (static analysis beyond Python AST)
+
+[project.scripts]
+reexist = "reexist.cli:main"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.14,<2.0",
+    "pytest>=8.3,<9.0",
+    "pytest-asyncio>=0.25,<1.0",
+    "pytest-cov>=6.0,<8.0",
+    "ruff>=0.9,<1.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/reexist"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "N",   # pep8-naming
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "SIM", # flake8-simplify
+    "RUF", # ruff-specific rules
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_configs = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = "--strict-markers -ra"
+markers = [
+    "unit: fast, isolated unit tests",
+    "integration: tests verifying module boundaries and contracts together",
+    "evaluation: benchmark and decision-quality evaluation tests",
+]
+
