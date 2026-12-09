@@ -7,6 +7,7 @@ This roadmap aligns the Phase 00 engineering foundation with the phases defined 
 | Phase | Deliverable | Status | Primary Owner |
 |---|---|---|---|
 | **Phase 00** | Shared engineering foundation (layout, tooling, CI, provisional contracts, docs) | **Completed** | Shared |
+| **Phase A01** | Read-only asynchronous GitHub intelligence client (`reexist.intelligence.github`) | **Completed** | Abhi |
 | **P00 (PRD)** | Competitive research, feasibility, and scope validation | Pending | Shared |
 | **P01** | Lock shared data contracts and architecture decisions | Pending | Shared |
 | **P02** | Research tools, evidence storage, and provider integrations (GitHub, PyPI, deps.dev, OSV) | Pending | Shared / Abhi |
