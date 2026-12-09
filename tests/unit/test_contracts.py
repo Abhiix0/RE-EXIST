@@ -4,6 +4,12 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from pydantic import ValidationError
+from tests.fixtures import (
+    make_completed_result,
+    make_evidence_record,
+    make_partial_result,
+    make_request,
+)
 
 from reexist.models import (
     ClaimEpistemicStatus,
@@ -20,12 +26,6 @@ from reexist.models import (
     PartialResultInfo,
     SourceType,
     UnifiedVerdict,
-)
-from tests.fixtures import (
-    make_completed_result,
-    make_evidence_record,
-    make_partial_result,
-    make_request,
 )
 
 
@@ -198,4 +198,3 @@ def test_invalid_inputs_and_inconsistent_result_states_rejected() -> None:
         ],
     )
     assert valid_failed.status == InvestigationStatus.FAILED
-

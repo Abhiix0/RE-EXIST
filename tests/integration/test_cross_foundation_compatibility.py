@@ -1,9 +1,9 @@
 """Integration tests verifying BEFORELIFE and AFTERLIFE contract compatibility."""
 
 import pytest
+from tests.fixtures import make_completed_result, make_request
 
 from reexist.models import InvestigationMode, InvestigationResult, UnifiedVerdict
-from tests.fixtures import make_completed_result, make_request
 
 
 @pytest.mark.integration
@@ -37,4 +37,3 @@ def test_beforelife_and_afterlife_produce_compatible_results() -> None:
         UnifiedVerdict.BUILD,
         UnifiedVerdict.REVIVE,
     ]
-

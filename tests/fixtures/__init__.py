@@ -15,4 +15,3 @@ __all__ = [
     "make_partial_result",
     "make_request",
 ]
-

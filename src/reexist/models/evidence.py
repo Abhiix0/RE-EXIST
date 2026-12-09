@@ -56,4 +56,3 @@ class EvidenceRecord(ReexistBaseModel):
             source_type=self.source_type,
             relevance_note=relevance_note,
         )
-

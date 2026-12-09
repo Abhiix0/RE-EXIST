@@ -113,7 +113,11 @@ class PartialResultInfo(ReexistBaseModel):
 class InvestigationResult(ReexistBaseModel):
     """Unified output contract produced by BEFORELIFE and AFTERLIFE workflows."""
 
-    investigation_id: str = Field(default_factory=lambda: str(uuid4()), min_length=1, max_length=128)
+    investigation_id: str = Field(
+        default_factory=lambda: str(uuid4()),
+        min_length=1,
+        max_length=128,
+    )
     request_id: str = Field(min_length=1, max_length=128)
     mode: InvestigationMode
     status: InvestigationStatus
@@ -146,4 +150,3 @@ class InvestigationResult(ReexistBaseModel):
         if self.status == InvestigationStatus.FAILED and not self.errors:
             raise ValueError("Failed investigations must record at least one InvestigationError.")
         return self
-

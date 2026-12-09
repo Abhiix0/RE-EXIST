@@ -176,4 +176,3 @@ def make_partial_result(**overrides: object) -> InvestigationResult:
             **overrides,
         }
     )
-
