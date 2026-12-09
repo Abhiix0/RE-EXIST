@@ -29,6 +29,7 @@ from reexist.intelligence.github.models import (
     GitHubRepositorySearchResult,
     GitHubTree,
     parse_repo_slug,
+    validate_git_ref,
     validate_repo_path,
 )
 from reexist.intelligence.github.transport import GitHubRateLimitState, GitHubTransport
@@ -426,6 +427,10 @@ class GitHubClient:
         if encoding != "base64" or not isinstance(raw_content, str):
             return None, False, False
 
+        max_b64_chars = (self.config.max_decoded_file_bytes * 4 // 3) + 1024
+        if len(raw_content) > max_b64_chars:
+            return None, False, True
+
         try:
             raw_bytes = base64.b64decode(raw_content.encode("ascii"), validate=False)
         except (ValueError, binascii.Error):
@@ -451,9 +456,7 @@ class GitHubClient:
     ) -> GitHubTree:
         """Retrieve a repository git tree, preserving truncation, symlinks, and submodules."""
         owner, repo = parse_repo_slug(full_name)
-        cleaned_ref = ref.strip()
-        if not cleaned_ref or ".." in cleaned_ref or "\x00" in cleaned_ref:
-            raise ValueError(f"Invalid git reference {ref!r}.")
+        cleaned_ref = validate_git_ref(ref)
         params: dict[str, str | int] = {"recursive": 1} if recursive else {}
         payload = await self._transport.get_json(
             f"/repos/{owner}/{repo}/git/trees/{cleaned_ref}",

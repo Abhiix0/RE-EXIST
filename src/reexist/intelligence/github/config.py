@@ -46,8 +46,20 @@ class GitHubConfig(ReexistBaseModel):
     @field_validator("token", mode="before")
     @classmethod
     def _empty_token_to_none(cls, value: object) -> object:
-        if isinstance(value, str) and not value.strip():
-            return None
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                return None
+            if "\r" in stripped or "\n" in stripped or "\x00" in stripped:
+                raise ValueError("GitHub token must not contain control or newline characters.")
+            return stripped
+        return value
+
+    @field_validator("user_agent")
+    @classmethod
+    def _reject_control_chars_in_user_agent(cls, value: str) -> str:
+        if "\r" in value or "\n" in value or "\x00" in value:
+            raise ValueError("user_agent must not contain control or newline characters.")
         return value
 
     @field_validator("base_url")

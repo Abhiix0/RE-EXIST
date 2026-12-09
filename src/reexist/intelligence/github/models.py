@@ -31,12 +31,34 @@ def validate_repo_path(path: str) -> str:
     cleaned = path.strip()
     if not cleaned:
         raise ValueError("Repository path must not be empty.")
-    if cleaned.startswith("/") or "\\" in cleaned or "\x00" in cleaned:
+    if (
+        cleaned.startswith("/")
+        or "\\" in cleaned
+        or "\x00" in cleaned
+        or "?" in cleaned
+        or "#" in cleaned
+        or any(ord(ch) < 32 for ch in cleaned)
+    ):
         raise ValueError(f"Unsafe repository path {path!r}.")
     segments = cleaned.split("/")
     if any(seg in {"", ".", ".."} for seg in segments):
         raise ValueError(f"Invalid path traversal or empty segment in {path!r}.")
     return cleaned
+
+
+def validate_git_ref(ref: str) -> str:
+    """Validate a git branch, tag, or commit reference against URL/path injection."""
+    if (
+        not ref
+        or ref.startswith("/")
+        or ".." in ref
+        or "\\" in ref
+        or "?" in ref
+        or "#" in ref
+        or any(ch.isspace() or ord(ch) < 32 for ch in ref)
+    ):
+        raise ValueError(f"Invalid git reference {ref!r}.")
+    return ref
 
 
 class GitHubApiModel(BaseModel):
@@ -349,5 +371,6 @@ __all__ = [
     "GitHubTree",
     "GitHubTreeEntry",
     "parse_repo_slug",
+    "validate_git_ref",
     "validate_repo_path",
 ]

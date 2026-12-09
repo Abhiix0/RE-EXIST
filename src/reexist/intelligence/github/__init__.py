@@ -38,6 +38,7 @@ from reexist.intelligence.github.models import (
     GitHubTree,
     GitHubTreeEntry,
     parse_repo_slug,
+    validate_git_ref,
     validate_repo_path,
 )
 from reexist.intelligence.github.provenance import (
@@ -94,5 +95,6 @@ __all__ = [
     "parse_repo_slug",
     "repository_to_evidence",
     "to_investigation_error",
+    "validate_git_ref",
     "validate_repo_path",
 ]
