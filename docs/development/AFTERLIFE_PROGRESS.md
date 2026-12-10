@@ -1,6 +1,6 @@
 # AFTERLIFE Execution Ledger
 
-Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A15`). Commit hashes are recorded from actual Git history.
+Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A16`). Commit hashes are recorded from actual Git history.
 
 ## Status Legend
 `PENDING` | `IN PROGRESS` | `COMPLETE` | `ALREADY COMPLETE` | `BLOCKED` | `DEFERRED WITH JUSTIFICATION`
