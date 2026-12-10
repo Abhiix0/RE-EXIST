@@ -76,4 +76,5 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | Checkpoint | Status | Verification and limitations |
 | --- | --- | --- |
 | A15.01 | COMPLETE | Ruff lint and format and mypy passed. Pytest: 200 passed, 2 skipped, 2 collection warnings. Build, help and version verified. Findings recorded in [the integration audit](A15_INTEGRATION_AUDIT.md). |
-| A15.02–A15.14 | PENDING | Runtime, budgets, providers, caching, provenance, evaluation and handoff remain pending. |
+| A15.02 | COMPLETE | Shared provider composition and teardown. Targeted tests: 6 passed. Full suite: 204 passed, 2 skipped, 2 collection warnings. Ruff lint and format and mypy passed. Budget and deadlines are tracked under A15.03, default activation under A15.04, cache under A15.07 and evidence under A15.10. |
+| A15.03–A15.14 | PENDING | Budgets, providers, caching, provenance, evaluation and handoff remain pending. |

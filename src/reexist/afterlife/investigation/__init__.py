@@ -13,6 +13,7 @@ from reexist.afterlife.investigation.models import (
     AfterlifeProgressEvent,
     ProgressCallback,
 )
+from reexist.afterlife.investigation.runtime import open_investigation_pipeline
 from reexist.afterlife.investigation.workflow import AfterlifePipeline
 
 __all__ = [
@@ -25,5 +26,6 @@ __all__ = [
     "ExecutionBudgetCoordinator",
     "ProgressCallback",
     "aggregate_evidence",
+    "open_investigation_pipeline",
     "to_shared_investigation_result",
 ]

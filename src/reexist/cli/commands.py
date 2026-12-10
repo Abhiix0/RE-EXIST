@@ -13,7 +13,7 @@ from reexist.afterlife.discovery import (
     RepositoryDiscoveryService,
     RepositoryFilter,
 )
-from reexist.afterlife.investigation import AfterlifePipeline, AfterlifeProgressEvent
+from reexist.afterlife.investigation import AfterlifeProgressEvent, open_investigation_pipeline
 from reexist.cli.app import DiscoveryFactory, PipelineFactory
 from reexist.intelligence.github import GitHubConfig
 from reexist.memory import EvidenceRepository, InvestigationRepository, SQLiteDatabase
@@ -32,9 +32,6 @@ async def run_investigate_command(
     pipeline_factory: PipelineFactory | None = None,
 ) -> int:
     """Execute `reexist afterlife investigate <owner/repo>`."""
-    from reexist.intelligence.github import GitHubClient
-
-    budget_cfg = config.model_copy(update={"request_budget": max(1, args.max_requests)})
     objective = args.objective or f"Evaluate {args.repository} for AFTERLIFE recovery."
     request = InvestigationRequest(
         mode=InvestigationMode.AFTERLIFE,
@@ -51,8 +48,9 @@ async def run_investigate_command(
         if not args.json_output:
             print(f"[{event.stage}] {event.message}", file=sys.stderr)
 
-    async with GitHubClient(budget_cfg) as gh:
-        pipeline = pipeline_factory(gh) if pipeline_factory else AfterlifePipeline(gh)
+    async with open_investigation_pipeline(
+        request, github=config, pipeline_factory=pipeline_factory
+    ) as pipeline:
         result = await pipeline.investigate(request, on_progress=on_progress)
 
     if not args.no_save:
