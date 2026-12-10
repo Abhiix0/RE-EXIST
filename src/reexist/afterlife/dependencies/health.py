@@ -7,7 +7,6 @@ import re
 from datetime import datetime
 from enum import StrEnum
 from hashlib import sha256
-from urllib.parse import quote
 
 from pydantic import AnyUrl, Field, ValidationError
 
@@ -232,9 +231,10 @@ async def assess_dependency_health(
                 continue
             graphs[key] = []
             try:
-                nodes = await depsdev_client.get_dependencies("pypi", *key)
+                graph = await depsdev_client.get_dependency_graph("pypi", *key)
             except DepsDevNotFoundError:
-                nodes = []
+                unknowns.append(f"No usable deps.dev dependency graph for {key[0]} {version}.")
+                continue
             except (DepsDevClientError, ValidationError, ValueError) as exc:
                 errors.append(
                     InvestigationError(
@@ -246,6 +246,7 @@ async def assess_dependency_health(
                 )
                 continue
 
+            nodes = graph.nodes
             if not any(node.relation == "SELF" for node in nodes):
                 unknowns.append(f"No usable deps.dev dependency graph for {key[0]} {version}.")
                 continue
@@ -254,17 +255,15 @@ async def assess_dependency_health(
             if any(node.errors for node in nodes):
                 unknowns.append(f"deps.dev reported resolution errors for {key[0]} {version}.")
             if investigation_id is not None:
-                name_segment, version_segment = (quote(part, safe="") for part in key)
-                url = (
-                    f"{str(depsdev_client.config.base_url).rstrip('/')}/v3/systems/pypi/"
-                    f"packages/{name_segment}/versions/{version_segment}:dependencies"
-                )
+                url = str(graph.source_url)
                 evidence.append(
                     EvidenceRecord(
                         evidence_id=f"depsdev-graph-{sha256(url.encode()).hexdigest()}",
                         investigation_id=investigation_id,
                         source_url=AnyUrl(url),
                         source_type=SourceType.DEPS_DEV,
+                        retrieved_at=graph.retrieved_at,
+                        notes=f"Provider response freshness: {graph.freshness}.",
                         claim=(f"deps.dev returned a dependency graph for {key[0]} {version}."),
                         extract=(
                             f"{len(nodes)} nodes including the root. The graph describes a "

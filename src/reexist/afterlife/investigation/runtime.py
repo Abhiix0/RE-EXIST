@@ -18,6 +18,7 @@ from reexist.intelligence.github import (
 )
 from reexist.intelligence.osv import OSVBudgetExhaustedError, OSVClient, OSVClientError, OSVConfig
 from reexist.intelligence.pypi import PyPIBudgetExhaustedError, PyPIClient, PyPIConfig
+from reexist.memory import ProviderCache
 from reexist.models import InvestigationRequest
 from reexist.tools.budget import RequestBudgetExhaustedError, RequestBudgetTracker
 
@@ -97,6 +98,8 @@ async def open_investigation_pipeline(
     osv: OSVConfig | None = None,
     depsdev: DepsDevConfig | None = None,
     web_provider: WebResearchDemandProvider | None = None,
+    cache: ProviderCache | None = None,
+    cache_ttl_seconds: int = 3600,
     transport_factory: Callable[[str], httpx.AsyncBaseTransport | None] | None = None,
     pipeline_factory: Callable[[GitHubClient], AfterlifePipeline] | None = None,
 ) -> AsyncIterator[AfterlifePipeline]:
@@ -161,7 +164,12 @@ async def open_investigation_pipeline(
             await osv_client.__aenter__()
         depsdev_client = None
         if depsdev is not None:
-            depsdev_client = DepsDevClient(depsdev, http_transport=transport("depsdev"))
+            depsdev_client = DepsDevClient(
+                depsdev,
+                http_transport=transport("depsdev"),
+                cache=cache,
+                cache_ttl_seconds=cache_ttl_seconds,
+            )
             stack.push_async_callback(depsdev_client.aclose)
             await depsdev_client.__aenter__()
 

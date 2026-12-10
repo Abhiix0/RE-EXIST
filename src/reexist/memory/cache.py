@@ -58,8 +58,8 @@ class ProviderCache:
     ) -> str:
         """Store a JSON-serializable payload while rejecting credential-like content."""
         serialized = json.dumps(payload, separators=(",", ":"), sort_keys=True)
-        lowered = serialized.lower()
-        if any(marker in lowered for marker in _FORBIDDEN_CREDENTIAL_MARKERS):
+        stored_text = (serialized + (etag or "")).lower()
+        if any(marker in stored_text for marker in _FORBIDDEN_CREDENTIAL_MARKERS):
             raise ValueError("Refusing to cache payload containing credential/auth markers.")
 
         ts = now or utc_now()
@@ -101,6 +101,24 @@ class ProviderCache:
             )
         return key
 
+    def revalidate(
+        self,
+        entry: CacheLookupResult,
+        *,
+        ttl_seconds: int,
+        now: datetime | None = None,
+    ) -> None:
+        """Extend freshness after a conditional response without rewriting retrieval time."""
+        expires = (now or utc_now()) + timedelta(seconds=max(1, ttl_seconds))
+        with self._db.transaction() as conn:
+            conn.execute(
+                """
+                UPDATE provider_cache SET expires_at = ?
+                WHERE cache_key = ? AND created_at = ? AND etag = ?
+                """,
+                (expires.isoformat(), entry.cache_key, entry.created_at.isoformat(), entry.etag),
+            )
+
     def get(
         self,
         provider: str,
@@ -124,14 +142,14 @@ class ProviderCache:
             return None
 
         ts = now or utc_now()
-        expires_at = datetime.fromisoformat(row["expires_at"])
-        is_stale = ts > expires_at
-        if is_stale and not allow_stale:
-            return None
-
         try:
+            expires_at = datetime.fromisoformat(row["expires_at"])
+            created_at = datetime.fromisoformat(row["created_at"])
+            is_stale = ts >= expires_at
             payload = json.loads(row["payload_json"])
-        except ValueError:
+        except (TypeError, ValueError):
+            return None
+        if is_stale and not allow_stale:
             return None
 
         return CacheLookupResult(
@@ -140,7 +158,7 @@ class ProviderCache:
             resource_key=row["resource_key"],
             payload=payload,
             etag=row["etag"],
-            created_at=datetime.fromisoformat(row["created_at"]),
+            created_at=created_at,
             expires_at=expires_at,
             is_stale=is_stale,
         )

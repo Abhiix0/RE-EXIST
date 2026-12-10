@@ -5,6 +5,7 @@ import base64
 import json
 from datetime import UTC, datetime, timedelta
 from functools import partial
+from pathlib import Path
 
 import httpx
 import pytest
@@ -20,6 +21,7 @@ from reexist.cli.app import run_cli
 from reexist.intelligence.github import GitHubClient, GitHubConfig
 from reexist.intelligence.osv import OSVClient
 from reexist.intelligence.pypi import PyPIClient
+from reexist.memory import cache as memory_cache
 from reexist.models import (
     FeasibilityStatus,
     InvestigationBudget,
@@ -28,6 +30,7 @@ from reexist.models import (
     InvestigationStatus,
     MaintenanceStatus,
     UnifiedVerdict,
+    utc_now,
 )
 
 
@@ -438,3 +441,75 @@ def test_cli_uses_provider_composition(
         assert result["status"] == "completed"
         if osv_mode == "enabled":
             assert any("GHSA-fixture" in record["claim"] for record in result["evidence"])
+
+
+@pytest.mark.integration
+def test_cli_persists_research_cache_and_keeps_retrieval_time(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    depsdev_requests: list[str | None] = []
+
+    def transport_factory(provider: str) -> httpx.MockTransport:
+        if provider == "github":
+            return _make_gh_transport()
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            assert provider == "depsdev"
+            etag = request.headers.get("if-none-match")
+            depsdev_requests.append(etag)
+            if etag == '"fixture"':
+                return httpx.Response(304)
+            return httpx.Response(
+                200,
+                headers={"etag": '"fixture"'},
+                json={
+                    "nodes": [
+                        {
+                            "versionKey": {
+                                "system": "PYPI",
+                                "name": "requests",
+                                "version": "2.31.0",
+                            },
+                            "relation": "SELF",
+                        }
+                    ]
+                },
+            )
+
+        return httpx.MockTransport(handler)
+
+    monkeypatch.setattr(
+        commands,
+        "open_investigation_pipeline",
+        partial(open_investigation_pipeline, transport_factory=transport_factory),
+    )
+    args = [
+        "--db-path",
+        str(tmp_path / "investigation.sqlite3"),
+        "afterlife",
+        "investigate",
+        "org/tool",
+        "--json",
+        "--disable-provider",
+        "pypi",
+        "--disable-provider",
+        "osv",
+    ]
+
+    def run(extra: str | None = None) -> dict[str, str]:
+        assert run_cli(args + ([extra] if extra else []), github_config=GitHubConfig()) == 0
+        result = json.loads(capsys.readouterr().out)
+        return next(record for record in result["evidence"] if record["source_type"] == "deps_dev")
+
+    original = run()
+    cached = run()
+    assert depsdev_requests == [None]
+    assert original["retrieved_at"] == cached["retrieved_at"]
+    assert "cached" in cached["notes"]
+    monkeypatch.setattr(memory_cache, "utc_now", lambda: utc_now() + timedelta(hours=2))
+    revalidated = run()
+    assert depsdev_requests == [None, '"fixture"']
+    assert original["retrieved_at"] == revalidated["retrieved_at"]
+    assert "revalidated" in revalidated["notes"]
+    run("--no-cache")
+    assert depsdev_requests == [None, '"fixture"', None]

@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from contextlib import ExitStack
+from datetime import timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -19,12 +21,18 @@ from reexist.intelligence.depsdev import DepsDevConfig
 from reexist.intelligence.github import GitHubConfig
 from reexist.intelligence.osv import OSVConfig
 from reexist.intelligence.pypi import PyPIConfig
-from reexist.memory import EvidenceRepository, InvestigationRepository, SQLiteDatabase
+from reexist.memory import (
+    EvidenceRepository,
+    InvestigationRepository,
+    ProviderCache,
+    SQLiteDatabase,
+)
 from reexist.models import (
     InvestigationBudget,
     InvestigationMode,
     InvestigationRequest,
     InvestigationStatus,
+    utc_now,
 )
 
 
@@ -52,23 +60,30 @@ async def run_investigate_command(
             print(f"[{event.stage}] {event.message}", file=sys.stderr)
 
     disabled = getattr(args, "disable_provider", ())
-    async with open_investigation_pipeline(
-        request,
-        github=config,
-        pypi=None if "pypi" in disabled else PyPIConfig(),
-        osv=None if "osv" in disabled else OSVConfig(),
-        depsdev=None if "depsdev" in disabled else DepsDevConfig(),
-        pipeline_factory=pipeline_factory,
-    ) as pipeline:
-        result = await pipeline.investigate(request, on_progress=on_progress)
+    with ExitStack() as resources:
+        db = None
+        if not args.no_save:
+            db = SQLiteDatabase(args.db_path)
+            resources.callback(db.close)
+            db.initialize()
+        cache = (
+            ProviderCache(db) if db is not None and not getattr(args, "no_cache", False) else None
+        )
+        if cache is not None:
+            cache.purge_expired(now=utc_now() - timedelta(days=7))
+        async with open_investigation_pipeline(
+            request,
+            github=config,
+            pypi=None if "pypi" in disabled else PyPIConfig(),
+            osv=None if "osv" in disabled else OSVConfig(),
+            depsdev=None if "depsdev" in disabled else DepsDevConfig(),
+            cache=cache,
+            pipeline_factory=pipeline_factory,
+        ) as pipeline:
+            result = await pipeline.investigate(request, on_progress=on_progress)
 
-    if not args.no_save:
-        db = SQLiteDatabase(args.db_path)
-        db.initialize()
-        try:
+        if db is not None:
             InvestigationRepository(db).save_result(request, result)
-        finally:
-            db.close()
 
     if args.json_output:
         print(result.model_dump_json(indent=2))

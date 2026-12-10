@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import AnyHttpUrl, AwareDatetime, BaseModel, ConfigDict, Field
 
 from reexist import __version__
@@ -64,3 +66,12 @@ class DepsDevDependencyNode(BaseModel):
     version: str
     relation: str = Field(default="UNKNOWN")
     errors: list[str] = Field(default_factory=list)
+
+
+class DepsDevDependencyGraph(ReexistBaseModel):
+    """Reference-environment dependency graph and retrieval provenance."""
+
+    source_url: AnyHttpUrl
+    retrieved_at: AwareDatetime
+    freshness: Literal["fresh", "cached", "revalidated"]
+    nodes: list[DepsDevDependencyNode]

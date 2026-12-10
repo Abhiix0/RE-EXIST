@@ -77,6 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Do not persist investigation results to local SQLite.",
     )
+    inv_parser.add_argument("--no-cache", action="store_true", help="Bypass the research cache.")
     inv_parser.add_argument("--json", action="store_true", dest="json_output", help="JSON output.")
 
     disc_parser = afterlife_sub.add_parser(
