@@ -14,6 +14,10 @@ from reexist.afterlife.archaeology.structure import (
     RepositoryStructure,
     analyze_repository_structure,
 )
+from reexist.afterlife.archaeology.testing_ci import (
+    TestAndCIAssessment,
+    assess_testing_and_ci,
+)
 
 __all__ = [
     "InspectionPlan",
@@ -21,8 +25,10 @@ __all__ = [
     "PythonFileAnalysis",
     "RepositoryStructure",
     "StaticInspectionBudget",
+    "TestAndCIAssessment",
     "analyze_python_source",
     "analyze_repository_structure",
+    "assess_testing_and_ci",
     "parse_manifest_file",
     "plan_static_inspection",
 ]

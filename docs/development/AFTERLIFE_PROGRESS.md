@@ -39,8 +39,9 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A06 | A06.01 | COMPLETE | `7232b5a` | Implemented bounded static inspection planner (`plan_static_inspection`) |
 | A06 | A06.02 | COMPLETE | `bf32ef2` | Implemented repository structure analyzer (`analyze_repository_structure`) |
 | A06 | A06.03 | COMPLETE | `98ae947` | Implemented safe Python manifest & lockfile parsers (`parse_manifest_file`) |
-| A06 | A06.04 | COMPLETE | pending | Implemented bounded Python AST static analyzer (`analyze_python_source`) |
-| A06 | A06.05–A06.06 | PENDING | — | Test/CI assessment and technical archaeology service |
+| A06 | A06.04 | COMPLETE | `92ebada` | Implemented bounded Python AST static analyzer (`analyze_python_source`) |
+| A06 | A06.05 | COMPLETE | pending | Implemented non-executing test & CI structure assessor (`assess_testing_and_ci`) |
+| A06 | A06.06 | PENDING | — | Technical archaeology service (`TechnicalArchaeologyService`) |
 | A07 | A07.01–A07.06 | PENDING | — | Dependency, security (OSV/deps.dev), and licensing intelligence |
 | A08 | A08.01–A08.05 | PENDING | — | Recovery feasibility and modernization planning |
 | A09 | A09.01–A09.06 | PENDING | — | AFTERLIFE end-to-end investigation pipeline |
