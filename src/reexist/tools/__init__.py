@@ -7,6 +7,7 @@ retrieval.
 Owner: Shared.
 """
 
+from reexist.tools.budget import RequestBudgetExhaustedError, RequestBudgetTracker
 from reexist.tools.http import (
     HttpNetworkError,
     HttpRedirectError,
@@ -29,6 +30,8 @@ __all__ = [
     "HttpTimeoutError",
     "HttpTransportConfig",
     "HttpTransportError",
+    "RequestBudgetExhaustedError",
+    "RequestBudgetTracker",
     "RetryPolicy",
     "SharedHttpTransport",
 ]

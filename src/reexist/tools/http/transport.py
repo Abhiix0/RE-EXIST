@@ -7,7 +7,7 @@ import random
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from types import TracebackType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urljoin
 
 import httpx
@@ -30,6 +30,9 @@ from reexist.tools.http.security import (
 SleepFn = Callable[[float], Awaitable[None]]
 ClockFn = Callable[[], float]
 
+if TYPE_CHECKING:
+    from reexist.tools.budget import RequestBudgetTracker
+
 
 def _parse_content_length(headers: httpx.Headers) -> int | None:
     raw = headers.get("content-length")
@@ -51,12 +54,16 @@ class SharedHttpTransport:
         *,
         client: httpx.AsyncClient | None = None,
         http_transport: httpx.AsyncBaseTransport | None = None,
+        budget_tracker: RequestBudgetTracker | None = None,
+        component: str = "http",
         sleep_fn: SleepFn = asyncio.sleep,
         clock_fn: ClockFn = time.time,
         jitter_fn: JitterFn = random.uniform,
     ) -> None:
         self.config = config or HttpTransportConfig()
         self._http_transport = http_transport
+        self._budget_tracker = budget_tracker
+        self._component = component
         self._sleep_fn = sleep_fn
         self._clock_fn = clock_fn
         self._jitter_fn = jitter_fn
@@ -73,6 +80,11 @@ class SharedHttpTransport:
     def owns_client(self) -> bool:
         """Return True if this transport owns and closes its underlying AsyncClient."""
         return self._owns_client
+
+    @property
+    def budget_tracker(self) -> RequestBudgetTracker | None:
+        """Return the optional shared RequestBudgetTracker attached to this transport."""
+        return self._budget_tracker
 
     async def __aenter__(self) -> SharedHttpTransport:
         self._ensure_client()
@@ -177,6 +189,7 @@ class SharedHttpTransport:
         headers: dict[str, str],
         content: bytes | str | None = None,
         json_body: Any = None,
+        component: str = "http",
     ) -> httpx.Response:
         current_url = url
         current_method = method
@@ -186,6 +199,8 @@ class SharedHttpTransport:
         current_json = json_body
 
         for hop in range(self.config.max_redirects + 1):
+            if self._budget_tracker is not None:
+                await self._budget_tracker.consume(component=component)
             response = await self._send_bounded(
                 client,
                 current_method,
@@ -238,11 +253,13 @@ class SharedHttpTransport:
         json_body: Any = None,
         allow_unsafe_retry: bool = False,
         raise_for_status: bool = True,
+        component: str | None = None,
     ) -> httpx.Response:
         """Execute a bounded async HTTP request with configurable retry semantics."""
         normalized_method = method.strip().upper()
         validated_url = validate_http_url(url)
         safe_url = redact_url(validated_url)
+        effective_component = component or self._component
         client = self._ensure_client()
         merged_headers = self._merge_headers(headers)
         retry_policy = self.config.retry_policy
@@ -262,6 +279,7 @@ class SharedHttpTransport:
                     headers=merged_headers,
                     content=content,
                     json_body=json_body,
+                    component=effective_component,
                 )
             except asyncio.CancelledError:
                 raise
@@ -314,6 +332,7 @@ class SharedHttpTransport:
         params: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
         raise_for_status: bool = True,
+        component: str | None = None,
     ) -> httpx.Response:
         """Execute a bounded async HTTP GET request."""
         return await self.request(
@@ -322,6 +341,7 @@ class SharedHttpTransport:
             params=params,
             headers=headers,
             raise_for_status=raise_for_status,
+            component=component,
         )
 
     async def get_json(
@@ -330,9 +350,16 @@ class SharedHttpTransport:
         *,
         params: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
+        component: str | None = None,
     ) -> Any:
         """Execute a bounded async HTTP GET request and parse JSON response."""
-        response = await self.get(url, params=params, headers=headers, raise_for_status=True)
+        response = await self.get(
+            url,
+            params=params,
+            headers=headers,
+            raise_for_status=True,
+            component=component,
+        )
         try:
             return response.json()
         except ValueError as exc:
