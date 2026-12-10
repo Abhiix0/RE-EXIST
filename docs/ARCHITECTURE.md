@@ -35,8 +35,10 @@ InvestigationResult ──► Dossiers (reexist.dossiers) & SQLite Memory (reexi
 ### Implemented
 
 - `src/reexist/models/`: Provisional Pydantic v2 contracts (`InvestigationRequest`, `InvestigationBudget`, `EvidenceRecord`, `EvidenceReference`, `FeasibilityAssessment`, `AlternativeSolution`, `Risk`, `InvestigationError`, `PartialResultInfo`, `InvestigationResult`, and supporting enums).
-- `src/reexist/intelligence/github/`: Asynchronous, read-only GitHub REST API (`2022-11-28`) intelligence client (`GitHubConfig`, `GitHubTransport`, `GitHubClient`, typed GitHub models, and provenance/partial-result integration). See [GITHUB_INTELLIGENCE.md](GITHUB_INTELLIGENCE.md).
-- `src/reexist/cli/`: Minimal `reexist` executable entrypoint.
+- `src/reexist/intelligence/`: Read-only asynchronous clients for GitHub REST API (`2022-11-28`), PyPI JSON API, deps.dev v3, and OSV v1. See [GITHUB_INTELLIGENCE.md](GITHUB_INTELLIGENCE.md).
+- `src/reexist/afterlife/`: Complete standalone AFTERLIFE investigation engine (`discovery`, `dormancy`, `history`, `demand`, `archaeology`, `dependencies`, `licensing`, `recovery`, `investigation` pipeline, and `AfterlifeToolset`).
+- `src/reexist/memory/`: Versioned local SQLite persistence (`investigations`, `evidence_records`, `provider_cache`, `feedback`).
+- `src/reexist/cli/`: `reexist` CLI (`afterlife investigate`, `afterlife discover`, `history list/show/evidence/export/delete`).
 - Tooling & CI: `pyproject.toml`, `uv.lock`, Ruff, strict mypy, pytest, and GitHub Actions.
 
 ### Planned (Not Yet Implemented)

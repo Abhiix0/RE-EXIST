@@ -15,10 +15,12 @@ A shared cross-lifecycle intelligence layer compares creation, revival, moderniz
 |---|---|---|
 | Package layout (`src/reexist/`) | **Implemented** | 12 module boundaries established under `src` layout |
 | Shared data contracts (`reexist.models`) | **Implemented (Provisional)** | Pydantic v2 models and enums; pending joint approval |
+| Intelligence providers (`reexist.intelligence`) | **Implemented** | Read-only async GitHub (`2022-11-28`), PyPI, deps.dev, and OSV clients |
+| AFTERLIFE engine (`reexist.afterlife`) | **Implemented (Standalone)** | Discovery, dormancy, history, demand, static archaeology, deps/licensing, recovery, pipeline, `AfterlifeToolset` |
+| Local persistence (`reexist.memory`) | **Implemented** | Versioned SQLite storage, evidence persistence, bounded provider cache, feedback |
+| CLI (`reexist.cli`) | **Implemented (AFTERLIFE & History)** | `reexist afterlife investigate/discover` and `reexist history list/show/evidence/export/delete` |
 | Engineering tooling & CI | **Implemented** | `uv`, Hatchling, Ruff, mypy (`strict`), pytest, GitHub Actions |
-| CLI entrypoint (`reexist`) | **Stub only** | Prints foundation version; full CLI scheduled for Phase P07 |
-| Investigation engines (`beforelife`, `afterlife`, `agent`) | **Planned** | Not yet implemented |
-| Provider integrations, SQLite memory, scoring, dossiers | **Planned** | Not yet implemented |
+| BEFORELIFE, `agent`, `scoring`, `dossiers` | **Planned (Other Developer)** | Owned by Developer B; not yet implemented |
 
 ## Local Development Setup
 
