@@ -52,8 +52,9 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A08 | A08.02 | COMPLETE | `3ae03d8` | Implemented recovery blocker detection (`detect_recovery_blockers`) |
 | A08 | A08.03 | COMPLETE | `e589304` | Implemented modernization roadmap builder (`build_modernization_roadmap`) |
 | A08 | A08.04 | COMPLETE | `79c0bf4` | Implemented recovery strategy tradeoff comparison (`compare_recovery_strategies`) |
-| A08 | A08.05 | COMPLETE | pending | Implemented `assess_recovery` synthesis service |
-| A09 | A09.01–A09.06 | PENDING | — | AFTERLIFE end-to-end investigation pipeline |
+| A08 | A08.05 | COMPLETE | `ebb2c33` | Implemented `assess_recovery` synthesis service |
+| A09 | A09.01 | COMPLETE | pending | Defined AFTERLIFE investigation service contracts (`afterlife.investigation.models`) |
+| A09 | A09.02–A09.06 | PENDING | — | Budget coordination, workflow, evidence aggregation, result adapter, tests |
 | A10 | A10.01–A10.05 | PENDING | — | SQLite persistence and research caching |
 | A11 | A11.01–A11.05 | PENDING | — | CLI (`reexist afterlife ...`) |
 | A12 | A12.01–A12.05 | PENDING | — | Evaluation dataset, security hardening, performance |
