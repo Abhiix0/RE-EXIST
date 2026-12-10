@@ -14,6 +14,11 @@ from pydantic import BaseModel
 
 from reexist.intelligence.github.config import GitHubConfig
 from reexist.intelligence.github.errors import GitHubQueryError, GitHubResponseError
+from reexist.intelligence.github.issue_search import (
+    GitHubIssueSearchOptions,
+    GitHubIssueSearchResult,
+    search_issues,
+)
 from reexist.intelligence.github.models import (
     GitHubCommit,
     GitHubContributor,
@@ -167,6 +172,12 @@ class GitHubClient:
                 incomplete_results=incomplete_results,
             ),
         )
+
+    async def search_issues(
+        self, query: str, *, options: GitHubIssueSearchOptions | None = None
+    ) -> GitHubIssueSearchResult:
+        """Search for issues across GitHub repositories through the bounded REST transport."""
+        return await search_issues(self._transport, query, options or GitHubIssueSearchOptions())
 
     async def get_repository(self, full_name: str) -> GitHubRepository:
         """Retrieve typed metadata for a repository (`owner/repo`)."""

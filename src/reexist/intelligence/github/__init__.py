@@ -20,6 +20,11 @@ from reexist.intelligence.github.errors import (
     GitHubTimeoutError,
     GitHubTransportError,
 )
+from reexist.intelligence.github.issue_search import (
+    GitHubIssueSearchHit,
+    GitHubIssueSearchOptions,
+    GitHubIssueSearchResult,
+)
 from reexist.intelligence.github.models import (
     GitHubActor,
     GitHubCommit,
@@ -67,6 +72,9 @@ __all__ = [
     "GitHubFork",
     "GitHubIssue",
     "GitHubIssueComment",
+    "GitHubIssueSearchHit",
+    "GitHubIssueSearchOptions",
+    "GitHubIssueSearchResult",
     "GitHubLicenseInfo",
     "GitHubLicenseSummary",
     "GitHubNetworkError",
