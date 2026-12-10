@@ -124,3 +124,35 @@ class ErrorSeverity(StrEnum):
     WARNING = "warning"
     RECOVERABLE = "recoverable"
     FATAL = "fatal"
+
+
+class ProblemSeverity(StrEnum):
+    """Standardized user-impact severity for discovered problems and demand."""
+
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+    UNKNOWN = "unknown"
+
+
+class SolutionType(StrEnum):
+    """Category of an existing commercial, open-source, or manual solution."""
+
+    COMMERCIAL_SAAS = "commercial_saas"
+    OPEN_SOURCE = "open_source"
+    LIBRARY_OR_FRAMEWORK = "library_or_framework"
+    CLI_TOOL = "cli_tool"
+    MANUAL_WORKAROUND = "manual_workaround"
+    UNKNOWN = "unknown"
+
+
+class ScoreDimension(StrEnum):
+    """Deterministic PRD Section 14 opportunity scoring dimensions."""
+
+    DEMAND_EVIDENCE = "demand_evidence"
+    UNMET_NEED = "unmet_need"
+    TECHNICAL_FEASIBILITY = "technical_feasibility"
+    COMPETITIVE_DIFFERENTIATION = "competitive_differentiation"
+    EFFORT_FEASIBILITY = "effort_feasibility"
+    LONG_TERM_USEFULNESS = "long_term_usefulness"

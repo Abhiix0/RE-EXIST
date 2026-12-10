@@ -24,6 +24,22 @@ class ReexistBaseModel(BaseModel):
     )
 
 
+class SourceMetadata(ReexistBaseModel):
+    """Structured provenance metadata for a fetched public source item."""
+
+    source_type: SourceType
+    source_url: AnyUrl
+    canonical_url: AnyUrl | None = Field(default=None)
+    platform_item_id: str | None = Field(default=None, max_length=200)
+    community_or_repo: str | None = Field(default=None, max_length=200)
+    author_handle: str | None = Field(default=None, max_length=120)
+    published_at: AwareDatetime | None = Field(default=None)
+    retrieved_at: AwareDatetime = Field(default_factory=utc_now)
+    engagement_score: int | None = Field(default=None, ge=0)
+    comment_count: int | None = Field(default=None, ge=0)
+    content_hash: str | None = Field(default=None, min_length=16, max_length=128)
+
+
 class EvidenceReference(ReexistBaseModel):
     """Lightweight, traceable pointer to an EvidenceRecord."""
 
@@ -47,6 +63,8 @@ class EvidenceRecord(ReexistBaseModel):
     epistemic_status: ClaimEpistemicStatus = ClaimEpistemicStatus.VERIFIED_OBSERVATION
     reliability: EvidenceReliability = EvidenceReliability.UNKNOWN
     notes: str | None = Field(default=None, max_length=1000)
+    metadata: SourceMetadata | None = Field(default=None)
+    is_contradictory: bool = Field(default=False)
 
     def to_reference(self, relevance_note: str | None = None) -> EvidenceReference:
         """Create an EvidenceReference pointing to this record."""
