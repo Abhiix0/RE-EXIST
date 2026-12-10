@@ -34,8 +34,17 @@ def _topic_slug(text: str) -> str:
     return re.sub(r"[^a-z0-9-]+", "-", text.lower()).strip("-")
 
 
-def _term_phrase(text: str) -> str:
-    return f'"{text}"' if " " in text else text
+def _or_terms(text: str, *, max_terms: int = 6) -> str:
+    """Join free-text tokens with OR so multi-word domains are not exact phrases.
+
+    GitHub repository search treats space-separated terms as AND, so a phrase
+    such as "cli devtools" matches almost nothing. OR keeps discovery recall
+    bounded and interpretable without scraping or bypassing provider limits.
+    """
+    tokens = list(dict.fromkeys(token for token in text.split() if token))
+    if len(tokens) <= 1:
+        return text
+    return " OR ".join(tokens[:max_terms])
 
 
 def _stars_qualifier(min_stars: int | None, max_stars: int | None) -> str | None:
@@ -149,7 +158,7 @@ def build_search_strategies(request: DiscoveryRequest) -> list[SearchStrategy]:
     if not sanitized_topic:
         return []
 
-    terms = _term_phrase(sanitized_topic)
+    terms = _or_terms(sanitized_topic)
     topic_slug = _topic_slug(sanitized_topic)
     filters = request.filters
     base_qualifiers = _format_qualifier_filters(filters)
@@ -330,7 +339,7 @@ def build_search_strategies(request: DiscoveryRequest) -> list[SearchStrategy]:
             if token.lower() not in domain_tokens
         ][:8]
         if len(objective_tokens) >= 2:
-            objective_terms = " ".join(objective_tokens)
+            objective_terms = _or_terms(" ".join(objective_tokens))
             _append_unique(
                 strategies,
                 seen,
@@ -338,7 +347,7 @@ def build_search_strategies(request: DiscoveryRequest) -> list[SearchStrategy]:
                     name="dormant_domain_implementations",
                     kind=SearchStrategyKind.DORMANT_DOMAIN,
                     query=_query(
-                        _term_phrase(objective_terms),
+                        objective_terms,
                         *(
                             _with_dormant_cutoff(base_qualifiers, request)
                             if revival

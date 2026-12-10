@@ -84,6 +84,7 @@ def test_revival_intent_uses_bounded_dormancy_and_lifecycle_strategies() -> None
     domain = next(s for s in strategies if s.kind == SearchStrategyKind.DOMAIN_KEYWORDS)
     assert domain.order == "asc"
     assert "pushed:<2025-12-10" in domain.query
+    assert "cli OR devtools" in domain.query
     assert "dormancy" in domain.rationale.lower() or "inactivity" in domain.rationale.lower()
 
     archived = next(s for s in strategies if s.kind == SearchStrategyKind.ARCHIVED_REPOSITORIES)
