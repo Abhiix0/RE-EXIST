@@ -26,8 +26,9 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A03 | A03.02 | COMPLETE | `03a4d87` | Implemented deterministic maintenance activity analyzer (`extract_maintenance_signals`) |
 | A03 | A03.03 | COMPLETE | `d869a65` | Implemented explainable dormancy classification policy (`classify_dormancy`) |
 | A03 | A03.04 | COMPLETE | `1b6befc` | Implemented contradiction detection (`detect_maintenance_contradictions`) |
-| A03 | A03.05 | COMPLETE | pending | Added dormancy evaluation suite and documented classification policy |
-| A04 | A04.01–A04.04 | PENDING | — | Historical archaeology |
+| A03 | A03.05 | COMPLETE | `ec6b82c` | Added dormancy evaluation suite and documented classification policy |
+| A04 | A04.01 | COMPLETE | pending | Implemented chronological `build_repository_timeline` with provenance |
+| A04 | A04.02–A04.04 | PENDING | — | Lifecycle evidence, fork/successor intelligence, historical service |
 | A05 | A05.01–A05.05 | PENDING | — | Surviving demand intelligence & PyPI provider |
 | A06 | A06.01–A06.06 | PENDING | — | Static technical archaeology |
 | A07 | A07.01–A07.06 | PENDING | — | Dependency, security (OSV/deps.dev), and licensing intelligence |
