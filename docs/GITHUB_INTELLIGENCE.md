@@ -1,6 +1,6 @@
 # GitHub Intelligence Client (`reexist.intelligence.github`)
 
-> **Status: Implemented (Phase A01).** Read-only asynchronous data acquisition for AFTERLIFE. Dormancy classification, scoring, and SQLite persistence remain planned for subsequent phases.
+> **Status:** Read-only GitHub REST intelligence, bounded issue search and optional GitHub.com Discussions. The standalone AFTERLIFE workflow uses repository data for dormancy, archaeology and evidence-backed recovery.
 
 ## Architecture
 
@@ -102,3 +102,16 @@ Before starting Phase A02 (AFTERLIFE dormancy classification, technical archaeol
 1. Jointly review and lock `reexist.models` (Phase P01).
 2. Add PyPI, `deps.dev`, and OSV read-only adapters under `reexist.intelligence`.
 3. Build AFTERLIFE dormancy classification and archaeology analyzers on top of `GitHubClient` and `GitHubRepositorySnapshot`.
+
+
+## Cross-repository issue search
+
+Use `await client.search_issues("compatibility", options=GitHubIssueSearchOptions(language="Python", state="open", max_results=25))`. The typed result includes issue bodies when supplied, repository slugs, source URLs, and retrieval timestamps. Options support repository, language, state, labels, creation and update windows, ordering and page bounds. The client adds `is:issue` and filters out pull request records.
+
+Read `pagination.has_more`, `pagination.incomplete_results`, and `provider_cap_hit` alongside the returned records. A provider failure before any page raises the typed GitHub error. Later failures return acquired records and populate `errors`. Public lexical search can run anonymously within GitHub's search bucket. When called through a composed GitHub client, pages and retries also consume the investigation budget. [GitHub REST Search API](https://docs.github.com/en/rest/search/search#search-issues-and-pull-requests).
+
+## GitHub Discussions
+
+`GitHubDiscussionsClient` offers `list_discussions`, `get_discussion` and `list_discussion_comments` for GitHub.com. Supply an authorized token in the existing `GitHubConfig`. The standard CLI investigation continues to accept anonymous REST access. Pass an existing `RequestBudgetTracker` when using Discussions from an investigation. Paginate with the previous page's `next_cursor` and check `availability` and `errors` before interpreting missing records. The client reports GitHub's returned GraphQL point cost and remaining capacity separately from outbound requests. Comment listing covers top-level comments.
+
+Mocked tests verify fixed read-only documents, authorization boundaries, partial responses, pagination and budget behavior. Live GraphQL verification remains pending because no token was available during A15. [Discussions API](https://docs.github.com/en/graphql/guides/using-the-graphql-api-for-discussions) · [GraphQL authentication](https://docs.github.com/en/graphql/guides/forming-calls-with-graphql) · [Rate limits](https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api).

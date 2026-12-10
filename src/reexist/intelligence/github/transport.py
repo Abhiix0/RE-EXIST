@@ -160,9 +160,7 @@ class GitHubTransport:
         resolved = urljoin(str(self.config.base_url), url)
         parsed = urlparse(resolved)
         if (parsed.scheme.lower(), parsed.netloc.lower()) != self._base_origin:
-            raise GitHubRedirectError(
-                f"Rejected cross-origin or untrusted destination host: {parsed.netloc}"
-            )
+            raise GitHubRedirectError("Rejected cross-origin GitHub destination.")
         return resolved
 
     async def _consume_budget(self) -> None:
@@ -239,10 +237,7 @@ class GitHubTransport:
             self._update_rate_limit(response.headers)
 
             if 300 <= response.status_code < 400:
-                location = response.headers.get("location", "")
-                raise GitHubRedirectError(
-                    f"Rejected redirect ({response.status_code}) to {location or 'unknown'}."
-                )
+                raise GitHubRedirectError(f"Rejected GitHub redirect ({response.status_code}).")
 
             if response.status_code == 401:
                 raise GitHubAuthenticationError()

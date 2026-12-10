@@ -1,8 +1,21 @@
-"""Local persistent memory and feedback storage.
+"""Local persistent memory and research caching for RE:EXIST."""
 
-Manages local SQLite storage for developer preferences, investigated
-opportunities, evidence records, dossiers, and explicit user feedback.
+from reexist.memory.cache import CacheLookupResult, ProviderCache
+from reexist.memory.database import MIGRATIONS, SQLiteDatabase
+from reexist.memory.repositories import (
+    EvidenceRepository,
+    FeedbackRecord,
+    InvestigationRepository,
+    StoredInvestigationSummary,
+)
 
-Owner: Abhi.
-Status: Foundation stub (implementation scheduled in Phase P07).
-"""
+__all__ = [
+    "MIGRATIONS",
+    "CacheLookupResult",
+    "EvidenceRepository",
+    "FeedbackRecord",
+    "InvestigationRepository",
+    "ProviderCache",
+    "SQLiteDatabase",
+    "StoredInvestigationSummary",
+]

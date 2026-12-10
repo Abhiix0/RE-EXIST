@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
+from hashlib import sha256
 from typing import TYPE_CHECKING
 
 from pydantic import AnyUrl, AwareDatetime, Field, ValidationError
@@ -245,7 +246,7 @@ def commit_to_evidence(
     )
     first_line = commit.message.splitlines()[0] if commit.message else "(no commit message)"
     return EvidenceRecord(
-        evidence_id=f"gh-commit-{commit.sha[:12]}",
+        evidence_id=f"gh-commit-{sha256(f'{repository}:{commit.sha}:{ref}'.encode()).hexdigest()}",
         investigation_id=investigation_id,
         source_url=AnyUrl(url),
         source_type=SourceType.GITHUB_REPO,

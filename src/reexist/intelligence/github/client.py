@@ -8,12 +8,18 @@ from collections.abc import Callable
 from datetime import datetime
 from types import TracebackType
 from typing import Any, Literal, TypeVar
+from urllib.parse import quote
 
 import httpx
 from pydantic import BaseModel
 
 from reexist.intelligence.github.config import GitHubConfig
 from reexist.intelligence.github.errors import GitHubQueryError, GitHubResponseError
+from reexist.intelligence.github.issue_search import (
+    GitHubIssueSearchOptions,
+    GitHubIssueSearchResult,
+    search_issues,
+)
 from reexist.intelligence.github.models import (
     GitHubCommit,
     GitHubContributor,
@@ -167,6 +173,12 @@ class GitHubClient:
                 incomplete_results=incomplete_results,
             ),
         )
+
+    async def search_issues(
+        self, query: str, *, options: GitHubIssueSearchOptions | None = None
+    ) -> GitHubIssueSearchResult:
+        """Search for issues across GitHub repositories through the bounded REST transport."""
+        return await search_issues(self._transport, query, options or GitHubIssueSearchOptions())
 
     async def get_repository(self, full_name: str) -> GitHubRepository:
         """Retrieve typed metadata for a repository (`owner/repo`)."""
@@ -459,7 +471,7 @@ class GitHubClient:
         cleaned_ref = validate_git_ref(ref)
         params: dict[str, str | int] = {"recursive": 1} if recursive else {}
         payload = await self._transport.get_json(
-            f"/repos/{owner}/{repo}/git/trees/{cleaned_ref}",
+            f"/repos/{owner}/{repo}/git/trees/{quote(cleaned_ref, safe='')}",
             params=params,
         )
         if not isinstance(payload, dict):
@@ -478,7 +490,7 @@ class GitHubClient:
         clean_path = validate_repo_path(path)
         params: dict[str, str | int] = {"ref": ref.strip()} if ref and ref.strip() else {}
         payload = await self._transport.get_json(
-            f"/repos/{owner}/{repo}/contents/{clean_path}",
+            f"/repos/{owner}/{repo}/contents/{quote(clean_path, safe='/')}",
             params=params,
         )
         if isinstance(payload, list):

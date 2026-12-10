@@ -8,16 +8,17 @@ This roadmap aligns the Phase 00 engineering foundation with the phases defined 
 |---|---|---|---|
 | **Phase 00** | Shared engineering foundation (layout, tooling, CI, provisional contracts, docs) | **Completed** | Shared |
 | **Phase A01** | Read-only asynchronous GitHub intelligence client (`reexist.intelligence.github`) | **Completed** | Abhi |
+| **A15** | Standalone AFTERLIFE integration hardening and provider handoff | Implemented with live coverage limits | Abhi |
 | **P00 (PRD)** | Competitive research, feasibility, and scope validation | Pending | Shared |
 | **P01** | Lock shared data contracts and architecture decisions | Pending | Shared |
-| **P02** | Research tools, evidence storage, and provider integrations (GitHub, PyPI, deps.dev, OSV) | Pending | Shared / Abhi |
+| **P02** | Research tools, evidence storage, and provider integrations (GitHub, PyPI, deps.dev, OSV) | Standalone providers verified. Shared integration pending. | Shared / Abhi |
 | **P03-A** | `BEFORELIFE` module (problem discovery, clustering, demand validation, alternatives, MVP) | Pending | Developer B |
-| **P03-B** | `AFTERLIFE` module (repository discovery, dormancy classification, archaeology, license, recovery) | Pending | Abhi |
+| **P03-B** | `AFTERLIFE` module (repository discovery, dormancy classification, archaeology, license, recovery) | Standalone implemented. Agent integration pending. | Abhi |
 | **P04** | Single-agent orchestration and investigation budget controls | Pending | Developer B / Shared |
 | **P05** | Cross-lifecycle intelligence and strategy comparison (`EXPLORE`, `COMPARE`) | Pending | Shared |
 | **P06** | Opportunity scoring, confidence evaluation, and dossier generation | Pending | Developer B / Shared |
-| **P07** | Full `reexist` CLI, local SQLite persistence, and user feedback loop | Pending | Abhi |
-| **P08** | Security hardening and real-world evaluation suite | Pending | Shared |
+| **P07** | Full `reexist` CLI, local SQLite persistence, and user feedback loop | AFTERLIFE CLI and storage implemented. Shared CLI remains pending. | Abhi |
+| **P08** | Security hardening and real-world evaluation suite | A15 standalone checks complete. Shared and extended live checks pending. | Shared |
 | **P09** | Final documentation, license selection, packaging, and initial release | Pending | Shared / Abhi |
 
 ## Parallel Development Readiness
