@@ -57,6 +57,7 @@ from reexist.models import (
     PartialResultInfo,
     utc_now,
 )
+from reexist.tools.budget import RequestBudgetTracker
 
 
 class AfterlifePipeline:
@@ -70,11 +71,13 @@ class AfterlifePipeline:
         osv_client: OSVClient | None = None,
         depsdev_client: DepsDevClient | None = None,
         web_provider: WebResearchDemandProvider | None = None,
+        request_tracker: RequestBudgetTracker | None = None,
     ) -> None:
         self._github = github_client
         self._pypi = pypi_client
         self._osv = osv_client
         self._depsdev = depsdev_client
+        self._request_tracker = request_tracker
         self._discovery = RepositoryDiscoveryService(github_client)
         self._history = HistoricalArchaeologyService(github_client)
         self._demand = SurvivingDemandService(
@@ -112,7 +115,9 @@ class AfterlifePipeline:
         """Execute all AFTERLIFE stages deterministically and return detailed output."""
         investigation_id = str(uuid4())
         started_at = utc_now()
-        coordinator = ExecutionBudgetCoordinator(request.budget)
+        coordinator = ExecutionBudgetCoordinator(
+            request.budget, request_tracker=self._request_tracker
+        )
         all_errors: list[InvestigationError] = []
         all_unknowns: list[str] = []
         completed_stages: list[str] = []
@@ -131,10 +136,16 @@ class AfterlifePipeline:
             request_budget=request.budget.max_requests,
         )
         discovery_res = await self._discovery.discover(discovery_req)
-        await coordinator.record_requests(discovery_res.diagnostics.requests_used)
+        if self._request_tracker is None:
+            await coordinator.record_requests(discovery_res.diagnostics.requests_used)
         completed_stages.append("discovery")
         all_errors.extend(discovery_res.errors)
         all_unknowns.extend(discovery_res.unknowns)
+        discovery_evidence = [
+            provenance.evidence_record
+            for candidate in discovery_res.candidates
+            for provenance in candidate.provenance
+        ]
 
         if not discovery_res.candidates and all_errors:
             return AfterlifeInvestigationOutput(
@@ -234,13 +245,35 @@ class AfterlifePipeline:
                 f"Running static technical archaeology on {full_name}",
                 repository=full_name,
             )
-            archaeology: TechnicalArchaeologyAssessment = await self._archaeology.inspect(
-                full_name,
-                investigation_id=investigation_id,
-                ref=repo.default_branch,
-                budget=StaticInspectionBudget(max_files=15, max_requests=15),
+            remaining = min(coordinator.remaining_requests, self._github.remaining_budget)
+            if (
+                remaining <= 1
+                or not coordinator.remaining_files
+                or coordinator.remaining_bytes < 1024
+            ):
+                incomplete_stages.append("static_inspection")
+                archaeology = TechnicalArchaeologyAssessment(
+                    repository=full_name,
+                    unknowns=["Insufficient remaining budget for static inspection."],
+                    partial_info=PartialResultInfo(
+                        is_partial=True, budget_exhausted=True, reason="Static inspection budget."
+                    ),
+                )
+            else:
+                archaeology = await self._archaeology.inspect(
+                    full_name,
+                    investigation_id=investigation_id,
+                    ref=repo.default_branch,
+                    budget=StaticInspectionBudget(
+                        max_files=min(15, coordinator.remaining_files),
+                        max_requests=min(15, remaining - 1),
+                        max_total_bytes=min(500_000, coordinator.remaining_bytes),
+                    ),
+                )
+            await coordinator.record_inspection(
+                files=archaeology.inspected_files_count,
+                total_bytes=archaeology.inspected_bytes_count,
             )
-            await coordinator.record_inspection(files=archaeology.inspected_files_count)
             cand_errors.extend(archaeology.errors)
 
             pypi_pkg_name: str | None = None
@@ -348,7 +381,7 @@ class AfterlifePipeline:
             completed_stages.append("candidate_investigation")
 
         aggregated_evidence, _ = aggregate_evidence(
-            *(rep.evidence for rep in reports),
+            discovery_evidence, *(rep.evidence for rep in reports)
         )
         budget_snap = coordinator.snapshot()
         is_partial = bool(

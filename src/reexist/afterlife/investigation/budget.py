@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pydantic import Field
 
 from reexist.models import InvestigationBudget, ReexistBaseModel
+from reexist.tools.budget import RequestBudgetTracker
 
 
 class BudgetSnapshot(ReexistBaseModel):
@@ -36,13 +37,16 @@ class ExecutionBudgetCoordinator:
         clock_fn: Callable[[], float] = time.monotonic,
         max_files: int = 50,
         max_bytes: int = 1_000_000,
+        request_tracker: RequestBudgetTracker | None = None,
     ) -> None:
         self.budget = budget
         self._clock_fn = clock_fn
         self._start_time = clock_fn()
         self._lock = asyncio.Lock()
         self._requests_used = 0
+        self._request_tracker = request_tracker
         self._candidates_investigated = 0
+        self._candidate_limit_hit = False
         self._files_inspected = 0
         self._bytes_inspected = 0
         self._max_files = max_files
@@ -56,18 +60,35 @@ class ExecutionBudgetCoordinator:
     @property
     def remaining_requests(self) -> int:
         """Remaining shared outbound requests."""
-        return max(0, self.budget.max_requests - self._requests_used)
+        return max(0, self.budget.max_requests - self.requests_used)
+
+    @property
+    def requests_used(self) -> int:
+        """Transport usage when attached to a composed investigation."""
+        if self._request_tracker is not None:
+            return self._request_tracker.requests_used
+        return self._requests_used
 
     @property
     def remaining_candidates(self) -> int:
         """Remaining candidate slots."""
         return max(0, self.budget.max_candidates - self._candidates_investigated)
 
+    @property
+    def remaining_files(self) -> int:
+        """Remaining files available for static inspection."""
+        return max(0, self._max_files - self._files_inspected)
+
+    @property
+    def remaining_bytes(self) -> int:
+        """Remaining bytes available for static inspection."""
+        return max(0, self._max_bytes - self._bytes_inspected)
+
     def exhaustion_reason(self) -> str | None:
         """Return a human-readable exhaustion reason if any limit is reached, else None."""
-        if self._requests_used >= self.budget.max_requests:
+        if self.remaining_requests == 0:
             return f"Request budget exhausted ({self.budget.max_requests})."
-        if self._candidates_investigated >= self.budget.max_candidates:
+        if self._candidate_limit_hit:
             return f"Candidate budget exhausted ({self.budget.max_candidates})."
         if self.elapsed_seconds >= self.budget.max_duration_seconds:
             return f"Duration budget exhausted ({self.budget.max_duration_seconds}s)."
@@ -83,8 +104,9 @@ class ExecutionBudgetCoordinator:
             if self.elapsed_seconds >= self.budget.max_duration_seconds:
                 return False
             if self._candidates_investigated >= self.budget.max_candidates:
+                self._candidate_limit_hit = True
                 return False
-            if self._requests_used >= self.budget.max_requests:
+            if self.remaining_requests == 0:
                 return False
             self._candidates_investigated += 1
             return True
@@ -106,7 +128,7 @@ class ExecutionBudgetCoordinator:
         """Return a thread/async-safe summary snapshot of budget usage."""
         reason = self.exhaustion_reason()
         return BudgetSnapshot(
-            requests_used=self._requests_used,
+            requests_used=self.requests_used,
             max_requests=self.budget.max_requests,
             candidates_investigated=self._candidates_investigated,
             max_candidates=self.budget.max_candidates,

@@ -50,6 +50,7 @@ class TechnicalArchaeologyAssessment(ReexistBaseModel):
     testing_ci: TestAndCIAssessment | None = Field(default=None)
     technical_risks: list[Risk] = Field(default_factory=list)
     inspected_files_count: int = Field(default=0, ge=0)
+    inspected_bytes_count: int = Field(default=0, ge=0)
     unsupported_files: list[str] = Field(default_factory=list)
     unknowns: list[str] = Field(default_factory=list)
     evidence: list[EvidenceRecord] = Field(default_factory=list)
@@ -110,10 +111,13 @@ class TechnicalArchaeologyService:
         manifest_texts: dict[str, str] = {}
         workflow_texts: dict[str, str] = {}
         inspected_count = 0
+        inspected_bytes = 0
+        budget_limited = False
 
         for path in plan.prioritized_paths:
             if self._client.remaining_budget <= 0:
                 unknowns.append("Request budget exhausted during static file inspection.")
+                budget_limited = True
                 break
             try:
                 file_obj = await self._client.get_file_content(
@@ -121,13 +125,19 @@ class TechnicalArchaeologyService:
                     path,
                     ref=plan.commit_sha,
                 )
-                inspected_count += 1
             except asyncio.CancelledError:
                 raise
             except (GitHubClientError, ValidationError, ValueError) as exc:
                 errors.append(to_investigation_error(exc, component="afterlife.archaeology.file"))
                 unknowns.append(f"Could not inspect '{path}'.")
                 continue
+
+            if file_obj.size > cfg.max_total_bytes - inspected_bytes:
+                unknowns.append("Byte budget exhausted during static file inspection.")
+                budget_limited = True
+                break
+            inspected_count += 1
+            inspected_bytes += file_obj.size
 
             if (
                 file_obj.is_binary
@@ -211,7 +221,7 @@ class TechnicalArchaeologyService:
         )
         unknowns.append("Test suite and CI runtime execution were not performed (read-only mode).")
 
-        is_partial = bool(errors or tree.truncated or plan.skipped_paths)
+        is_partial = bool(errors or tree.truncated or plan.skipped_paths or budget_limited)
         return TechnicalArchaeologyAssessment(
             repository=full_name,
             commit_sha=plan.commit_sha,
@@ -222,6 +232,7 @@ class TechnicalArchaeologyService:
             testing_ci=testing_ci,
             technical_risks=risks,
             inspected_files_count=inspected_count,
+            inspected_bytes_count=inspected_bytes,
             unsupported_files=unsupported_files,
             unknowns=unknowns,
             evidence=evidence,
@@ -232,6 +243,7 @@ class TechnicalArchaeologyService:
                 completed_stages=["tree", "structure", "planning", "static_inspection"],
                 incomplete_stages=["full_tree_coverage"] if is_partial else [],
                 reason="Inspection bounded by budget or tree truncation." if is_partial else None,
-                budget_exhausted=any(e.code == "GITHUB_BUDGET_EXHAUSTED" for e in errors),
+                budget_exhausted=budget_limited
+                or any(e.code == "GITHUB_BUDGET_EXHAUSTED" for e in errors),
             ),
         )
