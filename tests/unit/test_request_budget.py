@@ -26,7 +26,7 @@ async def test_tracker_initial_state_consumption_and_exhaustion() -> None:
     assert tracker.max_requests == 3
     assert tracker.requests_used == 0
     assert tracker.remaining_requests == 3
-    assert tracker.is_exhausted is False
+    assert not tracker.is_exhausted
 
     assert await tracker.consume(component="hn") == 1
     assert await tracker.consume(component="stackexchange") == 2
@@ -34,7 +34,7 @@ async def test_tracker_initial_state_consumption_and_exhaustion() -> None:
 
     assert tracker.requests_used == 3
     assert tracker.remaining_requests == 0
-    assert tracker.is_exhausted is True
+    assert tracker.is_exhausted
     assert tracker.usage_by_component == {"hn": 2, "stackexchange": 1}
 
     with pytest.raises(RequestBudgetExhaustedError) as exc_info:
