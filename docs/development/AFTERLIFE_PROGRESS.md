@@ -70,3 +70,10 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 
 ## Next Checkpoint
 `COMPLETE — AFTERLIFE A01R–A14 finished; awaiting joint P01/agent integration and license approval.`
+
+## A15 integration and hardening
+
+| Checkpoint | Status | Verification and limitations |
+| --- | --- | --- |
+| A15.01 | COMPLETE | Ruff lint and format and mypy passed. Pytest: 200 passed, 2 skipped, 2 collection warnings. Build, help and version verified. Findings recorded in [the integration audit](A15_INTEGRATION_AUDIT.md). |
+| A15.02–A15.14 | PENDING | Runtime, budgets, providers, caching, provenance, evaluation and handoff remain pending. |
