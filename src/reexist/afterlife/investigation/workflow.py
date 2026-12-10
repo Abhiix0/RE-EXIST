@@ -1,0 +1,415 @@
+"""Deterministic end-to-end AFTERLIFE investigation pipeline."""
+
+from __future__ import annotations
+
+import asyncio
+from uuid import uuid4
+
+from pydantic import ValidationError
+
+from reexist.afterlife.archaeology import (
+    StaticInspectionBudget,
+    TechnicalArchaeologyAssessment,
+    TechnicalArchaeologyService,
+)
+from reexist.afterlife.demand import SurvivingDemandService, WebResearchDemandProvider
+from reexist.afterlife.dependencies import (
+    DependencyHealthAssessment,
+    VulnerabilityAssessment,
+    assess_dependency_health,
+    assess_dependency_vulnerabilities,
+    build_dependency_inventory,
+)
+from reexist.afterlife.discovery import (
+    DiscoveryRequest,
+    RepositoryDiscoveryService,
+    RepositoryFilter,
+)
+from reexist.afterlife.dormancy import classify_dormancy, extract_maintenance_signals
+from reexist.afterlife.history import HistoricalArchaeologyService
+from reexist.afterlife.investigation.adapter import to_shared_investigation_result
+from reexist.afterlife.investigation.budget import ExecutionBudgetCoordinator
+from reexist.afterlife.investigation.evidence import aggregate_evidence
+from reexist.afterlife.investigation.models import (
+    AfterlifeCandidateReport,
+    AfterlifeInvestigationOutput,
+    AfterlifeProgressEvent,
+    ProgressCallback,
+)
+from reexist.afterlife.licensing import assess_repository_license
+from reexist.afterlife.recovery import assess_recovery
+from reexist.intelligence.depsdev import DepsDevClient
+from reexist.intelligence.github import (
+    GitHubClient,
+    GitHubClientError,
+    GitHubLicenseInfo,
+    to_investigation_error,
+)
+from reexist.intelligence.osv import OSVClient
+from reexist.intelligence.pypi import PyPIClient
+from reexist.models import (
+    ErrorSeverity,
+    InvestigationError,
+    InvestigationRequest,
+    InvestigationResult,
+    InvestigationStatus,
+    PartialResultInfo,
+    utc_now,
+)
+
+
+class AfterlifePipeline:
+    """Deterministic, LLM-free AFTERLIFE investigation workflow."""
+
+    def __init__(
+        self,
+        github_client: GitHubClient,
+        *,
+        pypi_client: PyPIClient | None = None,
+        osv_client: OSVClient | None = None,
+        depsdev_client: DepsDevClient | None = None,
+        web_provider: WebResearchDemandProvider | None = None,
+    ) -> None:
+        self._github = github_client
+        self._pypi = pypi_client
+        self._osv = osv_client
+        self._depsdev = depsdev_client
+        self._discovery = RepositoryDiscoveryService(github_client)
+        self._history = HistoricalArchaeologyService(github_client)
+        self._demand = SurvivingDemandService(
+            github_client,
+            pypi_client=pypi_client,
+            web_provider=web_provider,
+        )
+        self._archaeology = TechnicalArchaeologyService(github_client)
+
+    def _emit(
+        self,
+        callback: ProgressCallback | None,
+        investigation_id: str,
+        stage: str,
+        message: str,
+        repository: str | None = None,
+    ) -> None:
+        if callback is not None:
+            callback(
+                AfterlifeProgressEvent(
+                    investigation_id=investigation_id,
+                    stage=stage,
+                    repository=repository,
+                    message=message,
+                )
+            )
+
+    async def run_detailed(
+        self,
+        request: InvestigationRequest,
+        *,
+        discovery_filter: RepositoryFilter | None = None,
+        on_progress: ProgressCallback | None = None,
+    ) -> AfterlifeInvestigationOutput:
+        """Execute all AFTERLIFE stages deterministically and return detailed output."""
+        investigation_id = str(uuid4())
+        started_at = utc_now()
+        coordinator = ExecutionBudgetCoordinator(request.budget)
+        all_errors: list[InvestigationError] = []
+        all_unknowns: list[str] = []
+        completed_stages: list[str] = []
+        incomplete_stages: list[str] = []
+
+        self._emit(on_progress, investigation_id, "discovery", "Discovering repository candidates")
+        targets = [request.target_repository] if request.target_repository else []
+        flt = discovery_filter or RepositoryFilter(languages=request.languages)
+        discovery_req = DiscoveryRequest(
+            investigation_id=investigation_id,
+            objective=request.objective,
+            target_repositories=targets,
+            domain=request.domain,
+            filters=flt,
+            max_candidates=request.budget.max_candidates,
+            request_budget=request.budget.max_requests,
+        )
+        discovery_res = await self._discovery.discover(discovery_req)
+        await coordinator.record_requests(discovery_res.diagnostics.requests_used)
+        completed_stages.append("discovery")
+        all_errors.extend(discovery_res.errors)
+        all_unknowns.extend(discovery_res.unknowns)
+
+        if not discovery_res.candidates and all_errors:
+            return AfterlifeInvestigationOutput(
+                investigation_id=investigation_id,
+                request_id=request.request_id,
+                status=InvestigationStatus.FAILED,
+                discovery=discovery_res,
+                errors=all_errors,
+                unknowns=all_unknowns,
+                partial_info=PartialResultInfo(
+                    is_partial=True,
+                    completed_stages=completed_stages,
+                    incomplete_stages=["candidate_investigation"],
+                    reason="No candidates retrieved due to provider errors.",
+                    budget_exhausted=discovery_res.diagnostics.budget_exhausted,
+                ),
+                started_at=started_at,
+                completed_at=utc_now(),
+            )
+
+        reports: list[AfterlifeCandidateReport] = []
+        for candidate in discovery_res.candidates:
+            if not await coordinator.try_reserve_candidate():
+                incomplete_stages.append("remaining_candidates")
+                break
+
+            repo = candidate.repository
+            full_name = repo.full_name
+            cand_errors: list[InvestigationError] = []
+            cand_unknowns: list[str] = []
+
+            self._emit(
+                on_progress,
+                investigation_id,
+                "history_and_dormancy",
+                f"Investigating history and maintenance signals for {full_name}",
+                repository=full_name,
+            )
+            history = await self._history.assess(
+                full_name,
+                investigation_id=investigation_id,
+                repo=repo,
+            )
+            cand_errors.extend(history.errors)
+
+            # Fetch commits/issues/prs/readme only if not already available or via client
+            try:
+                commits = await self._github.list_commits(full_name, max_pages=1, max_items=15)
+            except asyncio.CancelledError:
+                raise
+            except (GitHubClientError, ValidationError, ValueError) as exc:
+                commits = None
+                cand_errors.append(
+                    to_investigation_error(exc, component="afterlife.pipeline.commits")
+                )
+
+            try:
+                issues = await self._github.list_issues(full_name, max_pages=1, max_items=20)
+            except asyncio.CancelledError:
+                raise
+            except (GitHubClientError, ValidationError, ValueError) as exc:
+                issues = None
+                cand_errors.append(
+                    to_investigation_error(exc, component="afterlife.pipeline.issues")
+                )
+
+            try:
+                prs = await self._github.list_pull_requests(full_name, max_pages=1, max_items=15)
+            except asyncio.CancelledError:
+                raise
+            except (GitHubClientError, ValidationError, ValueError) as exc:
+                prs = None
+                cand_errors.append(to_investigation_error(exc, component="afterlife.pipeline.prs"))
+
+            try:
+                readme_obj = await self._github.get_readme(full_name)
+                readme_text = readme_obj.decoded_text
+            except asyncio.CancelledError:
+                raise
+            except (GitHubClientError, ValidationError, ValueError):
+                readme_text = None
+
+            signals = extract_maintenance_signals(
+                repo,
+                repository_name=full_name,
+                commits=commits,
+                issues=issues,
+                pull_requests=prs,
+                readme_text=readme_text,
+            )
+            dormancy = classify_dormancy(signals, evidence_records=history.evidence)
+
+            self._emit(
+                on_progress,
+                investigation_id,
+                "archaeology",
+                f"Running static technical archaeology on {full_name}",
+                repository=full_name,
+            )
+            archaeology: TechnicalArchaeologyAssessment = await self._archaeology.inspect(
+                full_name,
+                investigation_id=investigation_id,
+                ref=repo.default_branch,
+                budget=StaticInspectionBudget(max_files=15, max_requests=15),
+            )
+            await coordinator.record_inspection(files=archaeology.inspected_files_count)
+            cand_errors.extend(archaeology.errors)
+
+            pypi_pkg_name: str | None = None
+            for manifest in archaeology.manifests:
+                if manifest.package_name:
+                    pypi_pkg_name = manifest.package_name
+                    break
+
+            self._emit(
+                on_progress,
+                investigation_id,
+                "demand",
+                f"Evaluating surviving demand for {full_name}",
+                repository=full_name,
+            )
+            demand = await self._demand.assess(
+                full_name,
+                investigation_id=investigation_id,
+                pypi_package=pypi_pkg_name,
+                issues=issues or [],
+                pull_requests=prs or [],
+            )
+            cand_errors.extend(demand.errors)
+
+            self._emit(
+                on_progress,
+                investigation_id,
+                "dependencies_and_security",
+                f"Assessing dependencies, vulnerabilities, and license for {full_name}",
+                repository=full_name,
+            )
+            inventory = build_dependency_inventory(archaeology.manifests)
+            dep_health: DependencyHealthAssessment = await assess_dependency_health(
+                inventory,
+                pypi_client=self._pypi,
+            )
+            cand_errors.extend(dep_health.errors)
+
+            vuln_assessment: VulnerabilityAssessment = await assess_dependency_vulnerabilities(
+                inventory,
+                osv_client=self._osv,
+                investigation_id=investigation_id,
+            )
+            cand_errors.extend(vuln_assessment.errors)
+
+            lic_info: GitHubLicenseInfo | None = None
+            try:
+                lic_info = await self._github.get_license(full_name)
+            except asyncio.CancelledError:
+                raise
+            except (GitHubClientError, ValidationError, ValueError) as exc:
+                cand_errors.append(
+                    to_investigation_error(exc, component="afterlife.pipeline.license")
+                )
+
+            lic_assessment = assess_repository_license(
+                repo,
+                repository_name=full_name,
+                license_info=lic_info,
+            )
+
+            recovery = assess_recovery(
+                full_name,
+                dormancy=dormancy,
+                history=history,
+                demand=demand,
+                archaeology=archaeology,
+                dependency_health=dep_health,
+                vulnerabilities=vuln_assessment,
+                license_assessment=lic_assessment,
+            )
+
+            cand_evidence, _ = aggregate_evidence(
+                [p.evidence_record for p in candidate.provenance],
+                history.evidence,
+                demand.evidence,
+                archaeology.evidence,
+                vuln_assessment.evidence,
+            )
+            cand_unknowns.extend(recovery.unknowns)
+            all_errors.extend(cand_errors)
+            all_unknowns.extend(cand_unknowns)
+
+            reports.append(
+                AfterlifeCandidateReport(
+                    repository=full_name,
+                    dormancy=dormancy,
+                    history=history,
+                    demand=demand,
+                    archaeology=archaeology,
+                    dependency_health=dep_health,
+                    vulnerabilities=vuln_assessment,
+                    license_assessment=lic_assessment,
+                    recovery=recovery,
+                    evidence=cand_evidence,
+                    unknowns=cand_unknowns,
+                    errors=cand_errors,
+                )
+            )
+
+        if reports:
+            completed_stages.append("candidate_investigation")
+
+        aggregated_evidence, _ = aggregate_evidence(
+            *(rep.evidence for rep in reports),
+        )
+        budget_snap = coordinator.snapshot()
+        is_partial = bool(
+            all_errors
+            or incomplete_stages
+            or discovery_res.partial_info.is_partial
+            or budget_snap.exhausted
+        )
+
+        if not reports and all_errors:
+            status = InvestigationStatus.FAILED
+        elif is_partial:
+            status = InvestigationStatus.PARTIAL
+        else:
+            status = InvestigationStatus.COMPLETED
+
+        if not reports and not all_errors:
+            all_unknowns.append("No matching repository candidates were found.")
+
+        return AfterlifeInvestigationOutput(
+            investigation_id=investigation_id,
+            request_id=request.request_id,
+            status=status,
+            discovery=discovery_res,
+            candidate_reports=reports,
+            evidence=aggregated_evidence,
+            unknowns=list(dict.fromkeys(all_unknowns)),
+            errors=all_errors,
+            partial_info=PartialResultInfo(
+                is_partial=is_partial,
+                completed_stages=completed_stages,
+                incomplete_stages=incomplete_stages,
+                reason=budget_snap.exhaustion_reason
+                or ("Partial provider errors encountered." if all_errors else None),
+                budget_exhausted=budget_snap.exhausted
+                or any(e.code == "GITHUB_BUDGET_EXHAUSTED" for e in all_errors),
+            ),
+            started_at=started_at,
+            completed_at=utc_now(),
+        )
+
+    async def investigate(
+        self,
+        request: InvestigationRequest,
+        *,
+        on_progress: ProgressCallback | None = None,
+    ) -> InvestigationResult:
+        """Execute a bounded AFTERLIFE investigation and return a shared InvestigationResult."""
+        try:
+            output = await self.run_detailed(request, on_progress=on_progress)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            err = InvestigationError(
+                code="AFTERLIFE_PIPELINE_ERROR",
+                message=f"Pipeline failed unexpectedly: {type(exc).__name__}",
+                component="afterlife.pipeline",
+                severity=ErrorSeverity.FATAL,
+            )
+            return InvestigationResult(
+                request_id=request.request_id,
+                mode=request.mode,
+                status=InvestigationStatus.FAILED,
+                summary="AFTERLIFE investigation failed unexpectedly.",
+                errors=[err],
+                completed_at=utc_now(),
+            )
+        return to_shared_investigation_result(request, output)

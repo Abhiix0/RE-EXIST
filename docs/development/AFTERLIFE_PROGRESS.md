@@ -55,9 +55,9 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A08 | A08.05 | COMPLETE | `ebb2c33` | Implemented `assess_recovery` synthesis service |
 | A09 | A09.01 | COMPLETE | `2690024` | Defined AFTERLIFE investigation service contracts (`afterlife.investigation.models`) |
 | A09 | A09.02 | COMPLETE | `2517bf4` | Implemented `ExecutionBudgetCoordinator` across stages |
-| A09 | A09.04 | COMPLETE | `c1669f5` | Implemented `aggregate_evidence` for stable evidence deduplication |
-| A09 | A09.05 | COMPLETE | pending | Implemented `to_shared_investigation_result` shared result adapter |
-| A09 | A09.03, A09.06 | PENDING | — | Investigation workflow and integration tests |
+| A09 | A09.03 | COMPLETE | pending | Implemented `AfterlifePipeline` end-to-end deterministic workflow |
+| A09 | A09.05 | COMPLETE | `b1d0c72` | Implemented `to_shared_investigation_result` shared result adapter |
+| A09 | A09.06 | PENDING | — | Workflow integration tests (`test_afterlife_pipeline.py`) |
 | A10 | A10.01–A10.05 | PENDING | — | SQLite persistence and research caching |
 | A11 | A11.01–A11.05 | PENDING | — | CLI (`reexist afterlife ...`) |
 | A12 | A12.01–A12.05 | PENDING | — | Evaluation dataset, security hardening, performance |

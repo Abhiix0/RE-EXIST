@@ -13,11 +13,13 @@ from reexist.afterlife.investigation.models import (
     AfterlifeProgressEvent,
     ProgressCallback,
 )
+from reexist.afterlife.investigation.workflow import AfterlifePipeline
 
 __all__ = [
     "AfterlifeCandidateReport",
     "AfterlifeInvestigationOutput",
     "AfterlifeInvestigationService",
+    "AfterlifePipeline",
     "AfterlifeProgressEvent",
     "BudgetSnapshot",
     "ExecutionBudgetCoordinator",
