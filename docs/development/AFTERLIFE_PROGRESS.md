@@ -120,3 +120,6 @@ baseline.
 | Checkpoint | Status | Verification and limitations |
 | --- | --- | --- |
 | A16.01 | COMPLETE | Verified 237 passed, 2 optional live skips, 0 warnings; Ruff lint and format, strict mypy and `uv build` passed. Strict JSON was parsed with Python's `json` module for discover, history list/show/evidence and export. [Baseline record](A16_STANDALONE_BASELINE.md). |
+| A16.02 | COMPLETE | Added explicit `DiscoveryIntent` (`revival`, `active`, `broad`, `explicit`) and dormancy-aware strategies for inactive, archived, mature low-activity, historically adopted and domain-relevant dormant repositories. Explicit targets are preserved. Full suite: 252 passed, 2 skipped, 0 warnings. Commit `45b7629`. |
+| A16.03 | COMPLETE | Discovery priority now includes labelled objective relevance, language, metadata completeness, modest adoption, bounded inactivity and archival signals, plus a `priority_scope="discovery"` marker. Popularity and inactivity cannot stand in for opportunity suitability. Full suite: 252 passed, 2 skipped. Commit `3323448`. |
+| A16.04 | COMPLETE | GitHub searches above the 1,000-result cap now receive up to four bounded contiguous date partitions, constrained by remaining request budget and deduplicated across strategies. Diagnostics retain cap, partition and partial-search information. Full suite: 252 passed, 2 skipped. Commit `13c11b9`. |
