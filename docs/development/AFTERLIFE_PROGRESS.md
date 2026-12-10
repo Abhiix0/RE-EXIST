@@ -1,0 +1,35 @@
+# AFTERLIFE Execution Ledger
+
+Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit hashes are recorded from actual Git history.
+
+## Status Legend
+`PENDING` | `IN PROGRESS` | `COMPLETE` | `ALREADY COMPLETE` | `BLOCKED` | `DEFERRED WITH JUSTIFICATION`
+
+## Baseline
+- **Starting Branch**: `feat/afterlife-github-client` (from `main` @ `bf7620d`)
+- **A01 Completion Commit**: `507588c`
+- **A01R.01 Verified Baseline**: `101 passed, 1 skipped` (91% GitHub client coverage), Ruff/mypy/`uv build` passing.
+
+## Checkpoint Ledger
+
+| Phase | Checkpoint | Status | Commit | Summary |
+|---|---|---|---|---|
+| A01R | A01R.01 | COMPLETE | — | Verified baseline (`101 passed, 1 skipped`, Ruff/mypy/build green) |
+| A01R | A01R.02 | COMPLETE | — | Live GitHub smoke test passed (`octocat/Hello-World`); no compatibility fixes needed |
+| A01R | A01R.03 | COMPLETE | pending | Documented provider feasibility, competitive overlap, and Python-first MVP boundaries |
+| A02 | A02.01–A02.05 | PENDING | — | Repository discovery engine |
+| A03 | A03.01–A03.05 | PENDING | — | Dormancy classification engine |
+| A04 | A04.01–A04.04 | PENDING | — | Historical archaeology |
+| A05 | A05.01–A05.05 | PENDING | — | Surviving demand intelligence & PyPI provider |
+| A06 | A06.01–A06.06 | PENDING | — | Static technical archaeology |
+| A07 | A07.01–A07.06 | PENDING | — | Dependency, security (OSV/deps.dev), and licensing intelligence |
+| A08 | A08.01–A08.05 | PENDING | — | Recovery feasibility and modernization planning |
+| A09 | A09.01–A09.06 | PENDING | — | AFTERLIFE end-to-end investigation pipeline |
+| A10 | A10.01–A10.05 | PENDING | — | SQLite persistence and research caching |
+| A11 | A11.01–A11.05 | PENDING | — | CLI (`reexist afterlife ...`) |
+| A12 | A12.01–A12.05 | PENDING | — | Evaluation dataset, security hardening, performance |
+| A13 | A13.01–A13.03 | PENDING | — | Shared agent integration readiness |
+| A14 | A14.01–A14.03 | PENDING | — | Packaging and release readiness |
+
+## Next Checkpoint
+`A02.01 — Discovery contracts`
