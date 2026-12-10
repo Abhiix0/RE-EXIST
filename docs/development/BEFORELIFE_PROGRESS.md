@@ -1,23 +1,27 @@
 # BEFORELIFE Progress Ledger
 
 **Branch:** `feat/beforelife-engine` (branched from `751e223`)
-**Scope:** Phases B01–B10 (Stop at Merge Gate B10)
+**Scope:** Phases B01–B10 (Stopped at Merge Gate B10)
 
-| Checkpoint | Description | Status | Commit |
+| Checkpoint | Description | Status | Notes |
 |---|---|---|---|
 | **Preflight** | Repository inspection, `uv sync --locked`, `ruff`, `mypy`, `pytest` (237 passed, 2 skipped), `uv build` | Done | `751e223` (base) |
-| **B01.01** | Existing architecture reconciliation & progress ledger | In Progress | Pending |
-| **B01.02** | Typed web research provider interfaces (`reexist.tools.research`) | Pending | — |
-| **B01.03** | Bounded web search provider (`DDGS` / protocol) | Pending | — |
-| **B01.04** | Bounded public webpage retrieval (`SharedHttpTransport` + SSRF/content-type) | Pending | — |
-| **B01.05** | Structured webpage content extraction (`Trafilatura` + fallback) | Pending | — |
-| **B01.06** | Shared repository & package intelligence integration (`GitHub` + `PyPI` + `deps.dev`) | Pending | — |
-| **B02.01–03** | Problem discovery contracts, strategies, observation extraction | Pending | — |
-| **B03.01–03** | Deduplication, explainable clustering, cluster validation | Pending | — |
-| **B04.01–02** | Demand evidence & negative/contradictory evidence | Pending | — |
-| **B05.01–02** | Alternative discovery & `AlternativeSolution` normalization | Pending | — |
-| **B06.01–02** | Competitive gap analysis & opportunity differentiation | Pending | — |
-| **B07.01–02** | Adversarial counter-evidence validation & opportunity rejection | Pending | — |
-| **B08.01–02** | Creation technical feasibility, risk & effort assessment | Pending | — |
-| **B09.01–02** | MVP definition & prioritized creation roadmap | Pending | — |
-| **B10.01–06** | Complete BEFORELIFE workflow, evidence aggregation, partial/cancel, `InvestigationResult` + persistence, standalone eval, handoff | Pending | — |
+| **B01.01** | Architecture reconciliation & progress ledger | Done | `38e20b1` |
+| **B01.02** | Typed web research provider interfaces (`reexist.tools.research`) | Done | `ec05b2a` |
+| **B01.03** | Bounded `DDGSWebSearchProvider` | Done | `d724711` |
+| **B01.04** | SSRF-safe `PublicWebRetriever` over `SharedHttpTransport` | Done | `4f222e7` |
+| **B01.05** | `TrafilaturaContentExtractor` + untrusted text sanitization | Done | `1f6c89e` |
+| **B01.06** | `BeforelifeIntelligenceGateway` consuming GitHub/PyPI/deps.dev | Done | `163df4b`, `3bdeea2` |
+| **B02.01** | Discovery contracts (`DiscoveryCandidate`, `ProblemObservation`) | Done | `3966c59` |
+| **B02.02** | Multi-strategy discovery (`BeforelifeDiscoveryService`, HN, SE) | Done | `134c6a5`, `4e668e6` |
+| **B02.03** | Deterministic `ObservationExtractor` | Done | `938681d` |
+| **B03.01** | `ObservationDeduplicator` (canonical URLs + fingerprints + Jaccard) | Done | `dc5b82c` |
+| **B03.02** | Explainable `ProblemClusterer` | Done | `23d92e5`, `36c8480` |
+| **B03.03** | Clustering & evidence-independence validation tests | Done | `623aaa5` |
+| **B04.01–02** | `DemandValidator` (recency, diversity, contradictory/resolved cues) | Done | `826099b`, `36c8480` |
+| **B05.01–02** | `SolutionDiscoveryService` (`AlternativeSolution` normalization) | Done | `94b0eb2` |
+| **B06.01–02** | `CompetitiveGapAnalyzer` | Done | `df6c03a` |
+| **B07.01–02** | `AdversarialValidator` & `PASS`/`INVESTIGATE` rejection | Done | `02b792a` |
+| **B08.01–02** | `CreationFeasibilityAnalyzer` (effort ranges, risks, cost blockers) | Done | `d3b4c67` |
+| **B09.01–02** | `MVPPlanner` & prioritized `CreationRoadmapItem`s | Done | `4875d3e`, `c8738e2` |
+| **B10.01–06** | `BeforelifePipeline`, `open_beforelife_pipeline`, SQLite persistence, evaluation suite & handoff | Done | Current commit(s) |
