@@ -13,6 +13,10 @@ from reexist.tools.research.contracts import (
     WebRetriever,
     WebSearchProvider,
 )
+from reexist.tools.research.extraction import (
+    TrafilaturaContentExtractor,
+    sanitize_untrusted_text,
+)
 from reexist.tools.research.retrieval import (
     PublicWebRetriever,
     WebRetrievalError,
@@ -31,9 +35,11 @@ __all__ = [
     "SearchHit",
     "SearchRequest",
     "SearchResult",
+    "TrafilaturaContentExtractor",
     "WebPageDocument",
     "WebRetrievalError",
     "WebRetriever",
     "WebSearchProvider",
+    "sanitize_untrusted_text",
     "validate_public_web_url",
 ]
