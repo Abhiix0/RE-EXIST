@@ -96,8 +96,18 @@ availability. The mandatory suite remains network-free.
 
 ## Quality gates
 
-Final phase-boundary results are recorded in the ledger. The branch keeps the
-mandatory suite network-free; live checks require
+Final phase-boundary results on 2026-12-10 (UTC):
+
+| Check | Result |
+| --- | --- |
+| `uv sync --locked` | Resolved and checked 26 packages. PowerShell reports a non-zero wrapper exit only because uv writes progress to stderr. |
+| `uv run ruff check .` | Passed with no issues. |
+| `uv run ruff format --check .` | 203 files already formatted. |
+| `uv run mypy src` | Passed for 95 source files under strict mode. |
+| `uv run pytest` | 289 passed, 3 optional live skips, 0 warnings in 7.10s. |
+| `uv build` | Built `reexist-0.1.0.tar.gz` and `reexist-0.1.0-py3-none-any.whl`. |
+
+The branch keeps the mandatory suite network-free; live checks require
 `REEXIST_RUN_LIVE_GITHUB_TESTS=1`.
 
 ## Merge gate
