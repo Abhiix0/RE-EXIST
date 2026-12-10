@@ -18,6 +18,7 @@ from reexist.afterlife.discovery.prioritizer import (
     filter_and_prioritize_candidates,
     score_candidate_priority,
 )
+from reexist.afterlife.discovery.service import RepositoryDiscoveryService
 from reexist.afterlife.discovery.strategies import (
     build_search_strategies,
     sanitize_search_term,
@@ -31,6 +32,7 @@ __all__ = [
     "DiscoveryResult",
     "FilterEvaluation",
     "FilterOutcome",
+    "RepositoryDiscoveryService",
     "RepositoryFilter",
     "SearchStrategy",
     "SearchStrategyKind",
