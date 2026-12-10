@@ -81,7 +81,9 @@ class MVPPlanner:
                 step=2,
                 title="Deterministic analyzer and local execution engine",
                 dependencies=["Step 1"],
-                expected_outcome=f"Working core capability addressing: {cluster.canonical_title[:120]}.",
+                expected_outcome=(
+                    f"Working core capability addressing: {cluster.canonical_title[:120]}."
+                ),
                 verification_criteria="Offline fixture tests pass across positive and edge cases.",
             ),
             CreationRoadmapItem(
@@ -89,7 +91,9 @@ class MVPPlanner:
                 title="CLI entrypoint, reporting, and real-world evaluation",
                 dependencies=["Step 2"],
                 expected_outcome="End-to-end CLI command producing JSON and text summaries.",
-                verification_criteria="Integration tests and quality gates (ruff, mypy, pytest) pass.",
+                verification_criteria=(
+                    "Integration tests and quality gates (ruff, mypy, pytest) pass."
+                ),
             ),
         ]
 
