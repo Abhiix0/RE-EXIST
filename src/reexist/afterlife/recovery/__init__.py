@@ -1,5 +1,6 @@
 """AFTERLIFE recovery feasibility and modernization planning package."""
 
+from reexist.afterlife.recovery.blockers import detect_recovery_blockers
 from reexist.afterlife.recovery.models import (
     BlockerCategory,
     ModernizationCategory,
@@ -16,4 +17,5 @@ __all__ = [
     "RecoveryAssessment",
     "RecoveryBlocker",
     "RecoveryStrategyOption",
+    "detect_recovery_blockers",
 ]
