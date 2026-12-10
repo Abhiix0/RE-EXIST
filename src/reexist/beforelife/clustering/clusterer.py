@@ -158,7 +158,7 @@ class ProblemClusterer:
                 uncertainties.append("Single-report cluster; cross-source corroboration pending.")
             elif len(origins) < len(members):
                 uncertainties.append(
-                    "Multiple reports share an origin/author; independent count is lower than total."
+                    "Multiple reports share an origin or author; independent count is lower."
                 )
 
             summary = (
