@@ -8,12 +8,18 @@ from reexist.afterlife.demand.models import (
     DemandSignalKind,
     DemandStatus,
 )
+from reexist.afterlife.demand.service import (
+    SurvivingDemandService,
+    WebResearchDemandProvider,
+)
 
 __all__ = [
     "DemandAssessment",
     "DemandObservation",
     "DemandSignalKind",
     "DemandStatus",
+    "SurvivingDemandService",
+    "WebResearchDemandProvider",
     "analyze_community_demand",
     "deduplicate_demand_observations",
 ]
