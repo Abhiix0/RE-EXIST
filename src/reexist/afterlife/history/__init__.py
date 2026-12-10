@@ -6,6 +6,12 @@ from reexist.afterlife.history.lifecycle import (
     ProjectLifecycleSummary,
     extract_project_lifecycle,
 )
+from reexist.afterlife.history.successors import (
+    ForkCandidate,
+    ForkClassification,
+    SuccessorAnalysis,
+    analyze_forks_and_successors,
+)
 from reexist.afterlife.history.timeline import (
     RepositoryTimeline,
     TimelineEvent,
@@ -14,12 +20,16 @@ from reexist.afterlife.history.timeline import (
 )
 
 __all__ = [
+    "ForkCandidate",
+    "ForkClassification",
     "LifecycleExtract",
     "LifecycleStatementKind",
     "ProjectLifecycleSummary",
     "RepositoryTimeline",
+    "SuccessorAnalysis",
     "TimelineEvent",
     "TimelineEventKind",
+    "analyze_forks_and_successors",
     "build_repository_timeline",
     "extract_project_lifecycle",
 ]
