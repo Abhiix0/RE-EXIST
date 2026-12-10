@@ -1,5 +1,9 @@
 """AFTERLIFE end-to-end investigation pipeline package."""
 
+from reexist.afterlife.investigation.budget import (
+    BudgetSnapshot,
+    ExecutionBudgetCoordinator,
+)
 from reexist.afterlife.investigation.models import (
     AfterlifeCandidateReport,
     AfterlifeInvestigationOutput,
@@ -13,5 +17,7 @@ __all__ = [
     "AfterlifeInvestigationOutput",
     "AfterlifeInvestigationService",
     "AfterlifeProgressEvent",
+    "BudgetSnapshot",
+    "ExecutionBudgetCoordinator",
     "ProgressCallback",
 ]
