@@ -13,6 +13,11 @@ from reexist.afterlife.discovery.models import (
     SearchStrategy,
     SearchStrategyKind,
 )
+from reexist.afterlife.discovery.prioritizer import (
+    evaluate_candidate_filters,
+    filter_and_prioritize_candidates,
+    score_candidate_priority,
+)
 from reexist.afterlife.discovery.strategies import (
     build_search_strategies,
     sanitize_search_term,
@@ -31,5 +36,8 @@ __all__ = [
     "SearchStrategyKind",
     "build_search_strategies",
     "collect_candidates",
+    "evaluate_candidate_filters",
+    "filter_and_prioritize_candidates",
     "sanitize_search_term",
+    "score_candidate_priority",
 ]
