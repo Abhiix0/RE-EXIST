@@ -2,13 +2,6 @@
   <img src="assets/logo.svg" alt="RE:EXIST logo" width="280">
 </p>
 
-<h1 align="center">RE:EXIST</h1>
-
-<p align="center">
-  <strong>Before the first commit. Beyond the last.</strong><br>
-  Discover what deserves to exist — and what deserves to exist again.
-</p>
-
 <p align="center">
   <a href="https://github.com/Yashabhi0/RE-EXIST/actions/workflows/ci.yml">
     <img src="https://github.com/Yashabhi0/RE-EXIST/actions/workflows/ci.yml/badge.svg" alt="CI">
