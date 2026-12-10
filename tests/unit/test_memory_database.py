@@ -15,8 +15,8 @@ def test_sqlite_database_applies_migrations_idempotently(tmp_path: Path) -> None
     try:
         v1 = db.initialize()
         v2 = db.initialize()
-        assert v1 == 1
-        assert v2 == 1
+        assert v1 == 2
+        assert v2 == 2
         conn = db.connect()
         tables = {
             row["name"]

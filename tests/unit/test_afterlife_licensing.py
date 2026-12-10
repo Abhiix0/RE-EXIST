@@ -54,3 +54,26 @@ def test_license_assessment_separates_missing_custom_copyleft_and_permissive() -
     assert mit.status == LicenseEligibilityStatus.PERMISSIVE_COMPATIBLE
     assert mit.permission_to_redistribute is True
     assert any("gpldep" in q for q in mit.legal_questions)
+
+    conflicting = custom_info.model_copy(
+        update={"license": GitHubLicenseSummary(key="gpl", name="GPL", spdx_id="GPL-3.0")}
+    )
+    result = assess_repository_license(
+        mit_repo,
+        repository_name="org/nolic",
+        license_info=conflicting,
+        investigation_id="fixture",
+    )
+    assert result.status == LicenseEligibilityStatus.CONFLICTING
+    assert len({record.evidence_id for record in result.evidence}) == 2
+    assert all(record.is_contradictory for record in result.evidence)
+    assert result.permission_to_redistribute is None
+
+    unavailable = assess_repository_license(
+        no_lic_repo,
+        repository_name="org/nolic",
+        license_lookup_failed=True,
+        investigation_id="fixture",
+    )
+    assert unavailable.status == LicenseEligibilityStatus.UNKNOWN
+    assert unavailable.permission_to_redistribute is None

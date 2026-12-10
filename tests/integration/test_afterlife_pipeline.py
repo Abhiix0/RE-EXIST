@@ -430,6 +430,12 @@ def test_cli_uses_provider_composition(
         "/v3/systems/pypi/packages/requests/versions/2.31.0:dependencies",
     ) in requests
     assert any(record["source_type"] == "deps_dev" for record in result["evidence"])
+    evidence_ids = {record["evidence_id"] for record in result["evidence"]}
+    assert len(evidence_ids) == len(result["evidence"])
+    assert {ref["evidence_id"] for ref in result["feasibility"]["evidence_refs"]} <= evidence_ids
+    assert all(
+        record["investigation_id"] == result["investigation_id"] for record in result["evidence"]
+    )
     for endpoint in ("commits", "issues", "readme"):
         assert github_requests.count(f"/repos/org/tool/{endpoint}") == 1
     assert (("osv", "/v1/query") in requests) == (osv_mode != "disabled")

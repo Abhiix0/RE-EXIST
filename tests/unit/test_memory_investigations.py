@@ -11,7 +11,7 @@ from reexist.memory import (
     InvestigationRepository,
     SQLiteDatabase,
 )
-from reexist.models import InvestigationMode, InvestigationStatus
+from reexist.models import InvestigationMode, InvestigationStatus, SourceMetadata
 
 
 @pytest.mark.unit
@@ -36,6 +36,14 @@ def test_investigation_repository_crud_and_cascade_delete(tmp_path: Path) -> Non
             investigation_id="inv-1",
             request_id=req.request_id,
         )
+        observation = completed.evidence[0]
+        observation.metadata = SourceMetadata(
+            source_url=observation.source_url,
+            source_type=observation.source_type,
+            retrieved_at=observation.retrieved_at,
+            platform_item_id="fixture-observation",
+        )
+        observation.is_contradictory = True
         repo.save_result(req, completed)
         loaded_completed = repo.get_result("inv-1")
         assert loaded_completed is not None
@@ -47,7 +55,10 @@ def test_investigation_repository_crud_and_cascade_delete(tmp_path: Path) -> Non
 
         persisted_ev = ev_repo.list_by_investigation("inv-1")
         assert len(persisted_ev) == 1
-        assert persisted_ev[0].source_url == completed.evidence[0].source_url
+        assert persisted_ev[0] == loaded_completed.evidence[0]
+        assert persisted_ev[0].metadata == observation.metadata
+        assert persisted_ev[0].is_contradictory
+        assert persisted_ev[0].investigation_id == "inv-1"
 
         repo.save_feedback(
             FeedbackRecord(investigation_id="inv-1", rating=5, comment="Accurate verdict.")

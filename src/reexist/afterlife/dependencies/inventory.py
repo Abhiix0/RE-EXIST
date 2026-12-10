@@ -12,6 +12,7 @@ from reexist.intelligence.pypi import normalize_pypi_name
 from reexist.models import ReexistBaseModel
 
 _DEP_SPEC_RE = re.compile(r"^([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]+\])?\s*(.*)$")
+_EXACT_PIN_RE = re.compile(r"==\s*([0-9][A-Za-z0-9.!+_-]*)")
 
 
 class DependencyEntry(ReexistBaseModel):
@@ -21,6 +22,7 @@ class DependencyEntry(ReexistBaseModel):
     normalized_name: str = Field(min_length=1)
     version_spec: str | None = Field(default=None)
     resolved_version: str | None = Field(default=None)
+    version_source: Literal["declared_pin", "lockfile"] | None = None
     source_file: str = Field(min_length=1)
     scope: Literal["runtime", "dev", "optional"] = "runtime"
     is_dynamic_unresolved: bool = Field(default=False)
@@ -82,8 +84,12 @@ def build_dependency_inventory(manifests: list[ParsedManifest]) -> DependencyInv
 
                 # Only attach resolved_version if present in a parsed lockfile or exact == pin.
                 resolved = resolved_map.get(norm)
-                if resolved is None and spec and spec.startswith("==") and "," not in spec:
-                    resolved = spec[2:].strip()
+                version_source: Literal["declared_pin", "lockfile"] | None = None
+                if resolved is not None:
+                    version_source = "lockfile"
+                elif spec and (pin := _EXACT_PIN_RE.fullmatch(spec)):
+                    resolved = pin.group(1)
+                    version_source = "declared_pin"
 
                 entries.append(
                     DependencyEntry(
@@ -91,6 +97,7 @@ def build_dependency_inventory(manifests: list[ParsedManifest]) -> DependencyInv
                         normalized_name=norm,
                         version_spec=spec,
                         resolved_version=resolved,
+                        version_source=version_source,
                         source_file=manifest.file_path,
                         scope=scope,  # type: ignore[arg-type]
                         is_dynamic_unresolved=manifest.is_dynamic_incomplete and resolved is None,

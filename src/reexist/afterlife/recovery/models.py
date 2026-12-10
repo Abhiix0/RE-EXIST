@@ -64,6 +64,7 @@ class ModernizationTask(ReexistBaseModel):
     expected_outcome: str = Field(min_length=1, max_length=500)
     validation_criteria: str = Field(min_length=1, max_length=500)
     effort_uncertainty: str = Field(default="moderate")
+    evidence_refs: list[EvidenceReference] = Field(default_factory=list)
 
 
 class RecoveryStrategyOption(ReexistBaseModel):

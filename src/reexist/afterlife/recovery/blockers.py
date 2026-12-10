@@ -11,6 +11,7 @@ from reexist.afterlife.dependencies import (
 )
 from reexist.afterlife.licensing import LicenseAssessment, LicenseEligibilityStatus
 from reexist.afterlife.recovery.models import BlockerCategory, RecoveryBlocker
+from reexist.models import ClaimEpistemicStatus, SourceType
 
 
 def detect_recovery_blockers(
@@ -34,6 +35,7 @@ def detect_recovery_blockers(
                         "permission to modify or redistribute."
                     ),
                     is_hard_blocker=True,
+                    evidence_refs=[ev.to_reference() for ev in license_assessment.evidence],
                 )
             )
         elif license_assessment.status == LicenseEligibilityStatus.CONFLICTING:
@@ -44,6 +46,7 @@ def detect_recovery_blockers(
                     description="; ".join(license_assessment.conflicts)
                     or "Conflicting license declarations require legal resolution.",
                     is_hard_blocker=True,
+                    evidence_refs=[ev.to_reference() for ev in license_assessment.evidence],
                 )
             )
         elif license_assessment.status == LicenseEligibilityStatus.CUSTOM_OR_UNRECOGNIZED:
@@ -56,6 +59,16 @@ def detect_recovery_blockers(
                         "is blocked until terms are reviewed."
                     ),
                     is_hard_blocker=True,
+                    evidence_refs=[ev.to_reference() for ev in license_assessment.evidence],
+                )
+            )
+        elif license_assessment.status == LicenseEligibilityStatus.UNKNOWN:
+            blockers.append(
+                RecoveryBlocker(
+                    category=BlockerCategory.INSUFFICIENT_EVIDENCE,
+                    title="Repository license could not be verified",
+                    description="Verify license terms before modifying or redistributing the code.",
+                    evidence_refs=[ev.to_reference() for ev in license_assessment.evidence],
                 )
             )
 
@@ -94,6 +107,11 @@ def detect_recovery_blockers(
                         f"{', '.join(unsupported)}."
                     ),
                     is_hard_blocker=False,
+                    evidence_refs=[
+                        ev.to_reference()
+                        for ev in dependency_health.evidence
+                        if ev.source_type == SourceType.PYPI_PACKAGE
+                    ],
                 )
             )
 
@@ -112,6 +130,11 @@ def detect_recovery_blockers(
                         f"OSV reported advisories on pinned versions of: {', '.join(confirmed)}."
                     ),
                     is_hard_blocker=False,
+                    evidence_refs=[
+                        ev.to_reference()
+                        for ev in vulnerabilities.evidence
+                        if ev.epistemic_status == ClaimEpistemicStatus.VERIFIED_OBSERVATION
+                    ],
                 )
             )
 

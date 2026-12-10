@@ -11,6 +11,7 @@ from reexist.afterlife.dependencies import (
 )
 from reexist.afterlife.history import HistoricalAssessment
 from reexist.afterlife.recovery.models import ModernizationCategory, ModernizationTask
+from reexist.models import SourceType
 
 
 def build_modernization_roadmap(
@@ -51,6 +52,7 @@ def build_modernization_roadmap(
                     expected_outcome="Dependencies upgraded to non-vulnerable versions.",
                     validation_criteria="Clean OSV query on updated lockfile.",
                     effort_uncertainty="moderate",
+                    evidence_refs=[record.to_reference() for record in vulnerabilities.evidence],
                 )
             )
 
@@ -77,6 +79,11 @@ def build_modernization_roadmap(
                     expected_outcome="All runtime dependencies support target Python 3.12+.",
                     validation_criteria="Dependency resolution succeeds on target Python.",
                     effort_uncertainty="high",
+                    evidence_refs=[
+                        record.to_reference()
+                        for record in dependency_health.evidence
+                        if record.source_type == SourceType.PYPI_PACKAGE
+                    ],
                 )
             )
 
@@ -96,6 +103,7 @@ def build_modernization_roadmap(
                     expected_outcome="Declarative pyproject.toml with reproducible lockfile.",
                     validation_criteria="Wheel and sdist build cleanly via PEP 517 backend.",
                     effort_uncertainty="low",
+                    evidence_refs=archaeology.evidence_refs,
                 )
             )
 
@@ -117,11 +125,12 @@ def build_modernization_roadmap(
                     expected_outcome="Source parses and runs cleanly on Python 3.12+.",
                     validation_criteria="AST/linter checks and test suite pass on target Python.",
                     effort_uncertainty="moderate",
+                    evidence_refs=archaeology.evidence_refs,
                 )
             )
 
         if archaeology.testing_ci is not None:
-            if archaeology.testing_ci.tests_presence != "present":
+            if archaeology.testing_ci.tests_presence == "absent_in_scope":
                 tasks.append(
                     ModernizationTask(
                         task_id=next_id(),
@@ -132,9 +141,10 @@ def build_modernization_roadmap(
                         expected_outcome="Baseline pytest regression suite covering core paths.",
                         validation_criteria="All tests pass in isolated environment.",
                         effort_uncertainty="high",
+                        evidence_refs=archaeology.evidence_refs,
                     )
                 )
-            else:
+            elif archaeology.testing_ci.tests_presence == "present":
                 tasks.append(
                     ModernizationTask(
                         task_id=next_id(),
@@ -145,10 +155,11 @@ def build_modernization_roadmap(
                         expected_outcome="Confirmed baseline test pass/fail status.",
                         validation_criteria="Sandboxed test run report.",
                         effort_uncertainty="low",
+                        evidence_refs=archaeology.evidence_refs,
                     )
                 )
 
-            if archaeology.testing_ci.ci_presence != "present":
+            if archaeology.testing_ci.ci_presence == "absent_in_scope":
                 tasks.append(
                     ModernizationTask(
                         task_id=next_id(),
@@ -159,6 +170,7 @@ def build_modernization_roadmap(
                         expected_outcome="Automated lint, type-check, and test CI pipeline.",
                         validation_criteria="CI workflow passes on pull requests.",
                         effort_uncertainty="low",
+                        evidence_refs=archaeology.evidence_refs,
                     )
                 )
 

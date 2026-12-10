@@ -43,7 +43,9 @@ def test_adapter_maps_findings_without_fabricating_score_or_confidence() -> None
         ],
     )
     res = to_shared_investigation_result(req, output)
-    assert res.status == InvestigationStatus.COMPLETED
+    assert res.status == InvestigationStatus.PARTIAL
+    assert res.verdict is None
+    assert res.partial_info.incomplete_stages == ["recommendation"]
     assert res.opportunity_score is None
     assert res.confidence == ConfidenceLevel.INSUFFICIENT
     assert res.feasibility is not None

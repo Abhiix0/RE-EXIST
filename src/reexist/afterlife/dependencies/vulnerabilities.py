@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from enum import StrEnum
+from hashlib import sha256
 
 from pydantic import AnyUrl, Field
 
@@ -130,9 +131,11 @@ async def assess_dependency_vulnerabilities(
 
         for vuln in result.vulnerabilities[:5]:
             adv_url = vuln.advisory_url or AnyUrl(f"https://osv.dev/vulnerability/{vuln.id}")
+            version = entry.resolved_version or "unresolved"
+            identity = f"{entry.normalized_name}:{version}:{vuln.id}"
             evidence.append(
                 EvidenceRecord(
-                    evidence_id=f"osv-{entry.normalized_name}-{vuln.id}",
+                    evidence_id=f"osv-{sha256(identity.encode()).hexdigest()}",
                     investigation_id=investigation_id,
                     source_url=adv_url,
                     source_type=SourceType.OSV_ADVISORY,

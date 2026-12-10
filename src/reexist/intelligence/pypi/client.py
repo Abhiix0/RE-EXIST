@@ -130,6 +130,9 @@ class PyPIClient:
             raise PyPIClientError("Malformed PyPI JSON payload.")
 
         info = payload["info"]
+        version = info.get("version")
+        if not isinstance(version, str) or not version.strip():
+            raise PyPIClientError("PyPI response did not identify a current package version.")
         raw_releases = payload.get("releases", {})
         releases: list[PyPIReleaseSummary] = []
         yanked_versions: list[str] = []
@@ -160,7 +163,7 @@ class PyPIClient:
         return PyPIPackageMetadata.model_validate(
             {
                 "name": info.get("name", normalized),
-                "version": info.get("version", "0.0.0"),
+                "version": version,
                 "summary": info.get("summary"),
                 "license": info.get("license"),
                 "requires_python": info.get("requires_python"),

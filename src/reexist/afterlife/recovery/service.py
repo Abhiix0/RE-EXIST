@@ -114,6 +114,7 @@ def assess_recovery(
         history.evidence if history else [],
         demand.evidence if demand else [],
         archaeology.evidence if archaeology else [],
+        dependency_health.evidence if dependency_health else [],
         vulnerabilities.evidence if vulnerabilities else [],
         license_assessment.evidence if license_assessment else [],
     ):

@@ -297,6 +297,7 @@ class AfterlifePipeline:
             cand_errors.extend(vuln_assessment.errors)
 
             lic_info: GitHubLicenseInfo | None = None
+            license_lookup_failed = False
             try:
                 lic_info = await self._github.get_license(full_name)
             except asyncio.CancelledError:
@@ -305,6 +306,7 @@ class AfterlifePipeline:
                 lic_info = None
                 cand_unknowns.append("No LICENSE file detected via GitHub license endpoint.")
             except (GitHubClientError, ValidationError, ValueError) as exc:
+                license_lookup_failed = True
                 cand_errors.append(
                     to_investigation_error(exc, component="afterlife.pipeline.license")
                 )
@@ -313,6 +315,8 @@ class AfterlifePipeline:
                 repo,
                 repository_name=full_name,
                 license_info=lic_info,
+                investigation_id=investigation_id,
+                license_lookup_failed=license_lookup_failed,
             )
 
             recovery = assess_recovery(
@@ -333,6 +337,7 @@ class AfterlifePipeline:
                 archaeology.evidence,
                 dep_health.evidence,
                 vuln_assessment.evidence,
+                lic_assessment.evidence,
             )
             cand_unknowns.extend(dep_health.unknowns)
             cand_unknowns.extend(recovery.unknowns)

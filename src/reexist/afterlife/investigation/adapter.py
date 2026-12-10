@@ -12,6 +12,7 @@ from reexist.models import (
     InvestigationResult,
     InvestigationStatus,
     MaintenanceStatus,
+    PartialResultInfo,
     UnifiedVerdict,
     utc_now,
 )
@@ -52,21 +53,30 @@ def to_shared_investigation_result(
 
     verdict: UnifiedVerdict | None = None
     verdict_rationale: str | None = None
-    if output.status == InvestigationStatus.COMPLETED:
+    status = output.status
+    partial_info = output.partial_info
+    if status == InvestigationStatus.COMPLETED:
         if primary and primary.recovery:
             rec_opt = next(
                 (opt for opt in primary.recovery.strategy_options if opt.recommended),
                 None,
             )
-            verdict = rec_opt.strategy if rec_opt else UnifiedVerdict.INVESTIGATE
+            verdict = rec_opt.strategy if rec_opt else None
+        if verdict is None:
+            status = InvestigationStatus.PARTIAL
+            partial_info = PartialResultInfo(
+                is_partial=True,
+                completed_stages=partial_info.completed_stages,
+                incomplete_stages=[*partial_info.incomplete_stages, "recommendation"],
+                reason="The available investigation findings did not produce a recommendation.",
+                budget_exhausted=partial_info.budget_exhausted,
+            )
         else:
-            verdict = UnifiedVerdict.INVESTIGATE
-        verdict_rationale = (
-            "Provisional AFTERLIFE recommendation; global scoring and final verdict "
-            "await shared scoring/agent modules."
-        )
+            verdict_rationale = (
+                "Provisional AFTERLIFE recommendation pending shared scoring and agent review."
+            )
 
-    summary_parts = [f"AFTERLIFE investigation ({output.status.value})"]
+    summary_parts = [f"AFTERLIFE investigation ({status.value})"]
     if primary is not None:
         summary_parts.append(f"primary={primary.repository}")
         if primary.dormancy is not None:
@@ -77,14 +87,14 @@ def to_shared_investigation_result(
             summary_parts.append(f"feasibility={primary.recovery.feasibility_status.value}")
 
     completed_at = output.completed_at
-    if output.status == InvestigationStatus.COMPLETED and completed_at is None:
+    if status == InvestigationStatus.COMPLETED and completed_at is None:
         completed_at = utc_now()
 
     return InvestigationResult(
         investigation_id=output.investigation_id,
         request_id=request.request_id,
         mode=request.mode,
-        status=output.status,
+        status=status,
         summary="; ".join(summary_parts) + ".",
         verdict=verdict,
         verdict_rationale=verdict_rationale,
@@ -96,7 +106,7 @@ def to_shared_investigation_result(
         evidence=evidence,
         unknowns=list(output.unknowns),
         errors=list(output.errors),
-        partial_info=output.partial_info,
+        partial_info=partial_info,
         started_at=output.started_at,
         completed_at=completed_at,
     )

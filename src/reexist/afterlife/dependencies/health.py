@@ -101,6 +101,7 @@ async def assess_dependency_health(
     risks: list[Risk] = []
     unknowns: list[str] = []
     errors: list[InvestigationError] = []
+    evidence: list[EvidenceRecord] = []
 
     if inventory.has_dynamic_manifests:
         unknowns.append(
@@ -162,6 +163,24 @@ async def assess_dependency_health(
 
         notes: list[str] = []
         status = DependencyHealthStatus.HEALTHY
+        if investigation_id is not None:
+            name = normalize_pypi_name(entry.normalized_name)
+            pypi_url = f"{str(pypi_client.config.base_url).rstrip('/')}/pypi/{name}/json"
+            token = sha256(f"{pypi_url}:{pkg.version}:{pkg.requires_python}".encode()).hexdigest()
+            evidence.append(
+                EvidenceRecord(
+                    evidence_id=f"pypi-dependency-{token}",
+                    investigation_id=investigation_id,
+                    source_url=AnyUrl(pypi_url),
+                    source_type=SourceType.PYPI_PACKAGE,
+                    claim=f"PyPI returned package metadata for {name}.",
+                    extract=(
+                        f"Reported current version: {pkg.version[:100]}. "
+                        f"Requires-Python: {(pkg.requires_python or 'unspecified')[:200]}."
+                    ),
+                    reliability=EvidenceReliability.HIGH,
+                )
+            )
 
         if _python_upper_bound_blocks_target(pkg.requires_python, target_python_minor):
             status = DependencyHealthStatus.UNSUPPORTED_PYTHON
@@ -210,7 +229,6 @@ async def assess_dependency_health(
             )
         )
 
-    evidence: list[EvidenceRecord] = []
     if depsdev_client is not None:
         graphs: dict[tuple[str, str], list[DepsDevDependencyNode]] = {}
         for item in items:

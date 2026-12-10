@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from hashlib import sha256
 
-from pydantic import Field
+from pydantic import AnyUrl, Field
 
 from reexist.intelligence.github import GitHubLicenseInfo, GitHubRepository
-from reexist.models import EvidenceRecord, ReexistBaseModel
+from reexist.models import EvidenceRecord, EvidenceReliability, ReexistBaseModel, SourceType
 
 _PERMISSIVE_SPDX = {
     "MIT",
@@ -57,6 +58,8 @@ def assess_repository_license(
     repository_name: str,
     license_info: GitHubLicenseInfo | None = None,
     dependency_licenses: dict[str, list[str]] | None = None,
+    investigation_id: str | None = None,
+    license_lookup_failed: bool = False,
 ) -> LicenseAssessment:
     """Assess repository and dependency licenses while preserving legal uncertainty."""
     target = repo.full_name if repo is not None else repository_name
@@ -75,6 +78,38 @@ def assess_repository_license(
             f"Repository metadata SPDX ({repo_spdx}) conflicts with LICENSE file ({file_spdx})."
         )
 
+    evidence: list[EvidenceRecord] = []
+    if investigation_id is not None and repo is not None:
+        observations = [
+            ("metadata", str(repo.html_url), repo_spdx),
+        ]
+        if license_info is not None:
+            url = license_info.html_url or AnyUrl(f"https://api.github.com/repos/{target}/license")
+            observations.append(("license endpoint", str(url), file_spdx))
+        for source, url_text, identifier in observations:
+            token = sha256(f"{target}:{source}:{identifier}".encode()).hexdigest()
+            evidence.append(
+                EvidenceRecord(
+                    evidence_id=f"github-license-{token}",
+                    investigation_id=investigation_id,
+                    source_type=SourceType.GITHUB_REPO,
+                    source_url=AnyUrl(url_text),
+                    claim=f"GitHub {source} returned license metadata for {target}.",
+                    extract=f"Reported SPDX identifier: {identifier or 'unavailable'}.",
+                    reliability=EvidenceReliability.HIGH,
+                    is_contradictory=bool(conflicts),
+                )
+            )
+    if license_lookup_failed:
+        return LicenseAssessment(
+            repository=target,
+            status=LicenseEligibilityStatus.UNKNOWN,
+            spdx_id=repo_spdx,
+            source_available=False,
+            legal_questions=["GitHub's license endpoint could not be verified."],
+            evidence=evidence,
+        )
+
     effective_spdx = file_spdx or repo_spdx
     legal_questions: list[str] = []
     obligations: list[str] = []
@@ -88,6 +123,7 @@ def assess_repository_license(
             permission_to_redistribute=None,
             conflicts=conflicts,
             legal_questions=["Resolve conflicting license declarations before redistribution."],
+            evidence=evidence,
         )
 
     if effective_spdx is None and license_info is None and repo is None:
@@ -95,6 +131,7 @@ def assess_repository_license(
             repository=target,
             status=LicenseEligibilityStatus.UNKNOWN,
             legal_questions=["Repository and license metadata were not retrieved."],
+            evidence=evidence,
         )
 
     if effective_spdx is None and license_info is None:
@@ -107,6 +144,7 @@ def assess_repository_license(
                 "No license detected; public source availability does not grant "
                 "redistribution rights."
             ],
+            evidence=evidence,
         )
 
     if effective_spdx is None or effective_spdx.upper() == "NOASSERTION":
@@ -120,6 +158,7 @@ def assess_repository_license(
                 "License text is custom or unrecognized (NOASSERTION); "
                 "manual legal review required."
             ],
+            evidence=evidence,
         )
 
     upper = effective_spdx.upper()
@@ -161,4 +200,5 @@ def assess_repository_license(
         permission_to_redistribute=can_redist,
         obligations=obligations,
         legal_questions=legal_questions,
+        evidence=evidence,
     )

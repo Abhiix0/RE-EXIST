@@ -96,7 +96,8 @@ async def test_technical_archaeology_service_inspects_repo_read_only() -> None:
         service = TechnicalArchaeologyService(client)
         assessment = await service.inspect("org/demo", investigation_id="inv-arch-01")
 
-    assert assessment.commit_sha == "deadbeef12345"
+    assert assessment.commit_sha is None
+    assert assessment.tree_sha == "deadbeef12345"
     assert assessment.inspected_files_count == 3
     assert len(assessment.manifests) == 1
     assert assessment.manifests[0].package_name == "demo"
@@ -105,4 +106,4 @@ async def test_technical_archaeology_service_inspects_repo_read_only() -> None:
     assert assessment.testing_ci is not None
     assert assessment.testing_ci.declared_python_versions == ["3.11", "3.12"]
     assert any("Obsolete Python constructs" in r.title for r in assessment.technical_risks)
-    assert len(assessment.evidence) == 1
+    assert len(assessment.evidence) == 2

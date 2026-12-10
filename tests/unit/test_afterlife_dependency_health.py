@@ -13,6 +13,7 @@ from reexist.afterlife.dependencies import (
 )
 from reexist.intelligence.depsdev import DepsDevClient, DepsDevConfig
 from reexist.intelligence.pypi import PyPIClient
+from reexist.models import SourceType
 
 
 @pytest.mark.unit
@@ -93,6 +94,6 @@ async def test_depsdev_failure_preserves_inventory_and_pypi_metadata(outcome: st
     assert calls == ["/v3/systems/pypi/packages/pkg/versions/1.0:dependencies"]
     assert result.items[0].latest_version == "2.0"
     assert result.items[0].dependency.resolved_version == "1.0"
-    assert not result.evidence
+    assert {record.source_type for record in result.evidence} == {SourceType.PYPI_PACKAGE}
     assert bool(result.errors) == (outcome != "missing")
     assert bool(result.unknowns) == (outcome == "missing")

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import sqlite3
 from uuid import uuid4
 
 from pydantic import AwareDatetime, Field
@@ -54,21 +56,18 @@ class EvidenceRepository:
 
     def _upsert_in_conn(
         self,
-        conn: object,
+        conn: sqlite3.Connection,
         investigation_id: str,
         records: list[EvidenceRecord],
     ) -> None:
-        import sqlite3
-
-        assert isinstance(conn, sqlite3.Connection)
         for rec in records:
             conn.execute(
                 """
                 INSERT INTO evidence_records (
                     evidence_id, investigation_id, source_url, source_type,
                     retrieved_at, published_at, claim, extract,
-                    epistemic_status, reliability, notes
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    epistemic_status, reliability, notes, metadata_json, is_contradictory
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(investigation_id, evidence_id) DO UPDATE SET
                     source_url = excluded.source_url,
                     source_type = excluded.source_type,
@@ -78,7 +77,9 @@ class EvidenceRepository:
                     extract = excluded.extract,
                     epistemic_status = excluded.epistemic_status,
                     reliability = excluded.reliability,
-                    notes = excluded.notes
+                    notes = excluded.notes,
+                    metadata_json = excluded.metadata_json,
+                    is_contradictory = excluded.is_contradictory
                 """,
                 (
                     rec.evidence_id,
@@ -92,6 +93,8 @@ class EvidenceRepository:
                     rec.epistemic_status.value,
                     rec.reliability.value,
                     rec.notes,
+                    rec.metadata.model_dump_json() if rec.metadata else None,
+                    rec.is_contradictory,
                 ),
             )
 
@@ -102,14 +105,21 @@ class EvidenceRepository:
             """
             SELECT evidence_id, investigation_id, source_url, source_type,
                    retrieved_at, published_at, claim, extract,
-                   epistemic_status, reliability, notes
+                   epistemic_status, reliability, notes, metadata_json, is_contradictory
             FROM evidence_records
             WHERE investigation_id = ?
             ORDER BY retrieved_at ASC, evidence_id ASC
             """,
             (investigation_id,),
         ).fetchall()
-        return [EvidenceRecord.model_validate(dict(row)) for row in rows]
+        records: list[EvidenceRecord] = []
+        for row in rows:
+            values = dict(row)
+            metadata_json = values.pop("metadata_json")
+            if metadata_json is not None:
+                values["metadata"] = json.loads(metadata_json)
+            records.append(EvidenceRecord.model_validate(values))
+        return records
 
 
 class InvestigationRepository:
@@ -158,6 +168,13 @@ class InvestigationRepository:
     ) -> None:
         """Atomically persist or update an InvestigationResult (partial or completed) + evidence."""
         now_iso = utc_now().isoformat()
+        records = [
+            record
+            if record.investigation_id == result.investigation_id
+            else record.model_copy(update={"investigation_id": result.investigation_id})
+            for record in result.evidence
+        ]
+        stored_result = result.model_copy(update={"evidence": records})
         with self._db.transaction() as conn:
             conn.execute(
                 """
@@ -180,12 +197,12 @@ class InvestigationRepository:
                     request.target_repository,
                     request.objective,
                     request.model_dump_json(),
-                    result.model_dump_json(),
+                    stored_result.model_dump_json(),
                     result.started_at.isoformat(),
                     now_iso,
                 ),
             )
-            self._evidence._upsert_in_conn(conn, result.investigation_id, result.evidence)
+            self._evidence._upsert_in_conn(conn, result.investigation_id, records)
 
     def get_result(self, investigation_id: str) -> InvestigationResult | None:
         """Retrieve a persisted InvestigationResult by ID, or None if not found."""

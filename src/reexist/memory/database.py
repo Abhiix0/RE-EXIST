@@ -85,6 +85,13 @@ MIGRATIONS: list[tuple[int, str]] = [
         );
         """,
     ),
+    (
+        2,
+        """
+        ALTER TABLE evidence_records ADD COLUMN metadata_json TEXT;
+        ALTER TABLE evidence_records ADD COLUMN is_contradictory INTEGER NOT NULL DEFAULT 0;
+        """,
+    ),
 ]
 
 
@@ -114,8 +121,8 @@ class SQLiteDatabase:
 
     def initialize(self) -> int:
         """Apply pending schema migrations and return the current schema version."""
-        conn = self.connect()
-        with conn:
+        with self.transaction() as conn:
+            conn.execute("BEGIN IMMEDIATE")
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -128,7 +135,10 @@ class SQLiteDatabase:
             applied = {int(row["version"]) for row in rows}
             for version, sql in MIGRATIONS:
                 if version not in applied:
-                    conn.executescript(sql)
+                    # Execute static migration statements in the caller's transaction.
+                    for statement in sql.split(";"):
+                        if statement.strip():
+                            conn.execute(statement)
                     conn.execute(
                         "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
                         (version, utc_now().isoformat()),

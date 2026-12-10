@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from hashlib import sha256
 
 from pydantic import AnyUrl, Field, ValidationError
 
@@ -43,6 +44,7 @@ class TechnicalArchaeologyAssessment(ReexistBaseModel):
 
     repository: str = Field(min_length=3)
     commit_sha: str | None = Field(default=None)
+    tree_sha: str | None = Field(default=None)
     structure: RepositoryStructure | None = Field(default=None)
     plan: InspectionPlan | None = Field(default=None)
     manifests: list[ParsedManifest] = Field(default_factory=list)
@@ -105,6 +107,22 @@ class TechnicalArchaeologyService:
 
         structure = analyze_repository_structure(tree)
         plan = plan_static_inspection(tree, repository=full_name, budget=cfg)
+        tree_url = tree.url or f"https://api.github.com/repos/{full_name}/git/trees/{content_ref}"
+        tree_identity = f"{full_name}:{tree.sha}:{content_ref}"
+        evidence.append(
+            EvidenceRecord(
+                evidence_id=f"arch-tree-{sha256(tree_identity.encode()).hexdigest()}",
+                investigation_id=investigation_id,
+                source_url=AnyUrl(str(tree_url)),
+                source_type=SourceType.GITHUB_REPO,
+                claim=f"GitHub returned a repository tree for {full_name} at {content_ref}.",
+                extract=(
+                    f"Tree {tree.sha} contains {len(tree.entries)} entries. "
+                    f"Truncated: {tree.truncated}."
+                ),
+                reliability=EvidenceReliability.HIGH,
+            )
+        )
 
         if tree.truncated:
             unknowns.append("GitHub git tree was truncated; inspection scope is incomplete.")
@@ -168,6 +186,7 @@ class TechnicalArchaeologyService:
                 "poetry.lock",
             } or ("requirements" in lower_name and lower_name.endswith(".txt")):
                 manifest = parse_manifest_file(path, text)
+                identity = f"{full_name}:{content_ref}:{path}:{file_obj.sha}"
                 manifests.append(manifest)
                 manifest_texts[path] = text
                 if manifest.is_dynamic_incomplete:
@@ -181,7 +200,7 @@ class TechnicalArchaeologyService:
                     )
                 evidence.append(
                     EvidenceRecord(
-                        evidence_id=f"arch-manifest-{file_obj.sha[:10]}",
+                        evidence_id=f"arch-manifest-{sha256(identity.encode()).hexdigest()}",
                         investigation_id=investigation_id,
                         source_url=src_url,
                         source_type=SourceType.GITHUB_REPO,
@@ -227,7 +246,8 @@ class TechnicalArchaeologyService:
         is_partial = bool(errors or tree.truncated or plan.skipped_paths or budget_limited)
         return TechnicalArchaeologyAssessment(
             repository=full_name,
-            commit_sha=commit_sha or plan.commit_sha,
+            commit_sha=commit_sha,
+            tree_sha=tree.sha,
             structure=structure,
             plan=plan,
             manifests=manifests,
