@@ -1,0 +1,154 @@
+"""Versioned SQLite database initialization and schema migrations."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from reexist.models import utc_now
+
+MIGRATIONS: list[tuple[int, str]] = [
+    (
+        1,
+        """
+        CREATE TABLE IF NOT EXISTS investigations (
+            investigation_id TEXT PRIMARY KEY,
+            request_id TEXT NOT NULL,
+            mode TEXT NOT NULL,
+            status TEXT NOT NULL,
+            target_repository TEXT,
+            objective TEXT NOT NULL,
+            request_json TEXT NOT NULL,
+            result_json TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_investigations_mode_status
+            ON investigations (mode, status, updated_at DESC);
+
+        CREATE TABLE IF NOT EXISTS evidence_records (
+            evidence_id TEXT NOT NULL,
+            investigation_id TEXT NOT NULL,
+            source_url TEXT NOT NULL,
+            source_type TEXT NOT NULL,
+            retrieved_at TEXT NOT NULL,
+            published_at TEXT,
+            claim TEXT NOT NULL,
+            extract TEXT NOT NULL,
+            epistemic_status TEXT NOT NULL,
+            reliability TEXT NOT NULL,
+            notes TEXT,
+            PRIMARY KEY (investigation_id, evidence_id),
+            FOREIGN KEY (investigation_id)
+                REFERENCES investigations(investigation_id)
+                ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS candidates (
+            candidate_id TEXT PRIMARY KEY,
+            investigation_id TEXT NOT NULL,
+            repository_full_name TEXT NOT NULL,
+            priority_score REAL NOT NULL,
+            metadata_json TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (investigation_id)
+                REFERENCES investigations(investigation_id)
+                ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS provider_cache (
+            cache_key TEXT PRIMARY KEY,
+            provider TEXT NOT NULL,
+            resource_key TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            etag TEXT,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_provider_cache_expires
+            ON provider_cache (expires_at);
+
+        CREATE TABLE IF NOT EXISTS feedback (
+            feedback_id TEXT PRIMARY KEY,
+            investigation_id TEXT NOT NULL,
+            rating INTEGER,
+            comment TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (investigation_id)
+                REFERENCES investigations(investigation_id)
+                ON DELETE CASCADE
+        );
+        """,
+    ),
+]
+
+
+class SQLiteDatabase:
+    """Manages local SQLite connection lifecycle, pragmas, and schema migrations."""
+
+    def __init__(self, db_path: Path | str) -> None:
+        self.db_path = Path(db_path)
+        self._conn: sqlite3.Connection | None = None
+
+    def connect(self) -> sqlite3.Connection:
+        """Open (or return existing) SQLite connection with foreign keys enabled."""
+        if self._conn is None:
+            if str(self.db_path) != ":memory:":
+                self.db_path.parent.mkdir(parents=True, exist_ok=True)
+            self._conn = sqlite3.connect(
+                str(self.db_path),
+                timeout=10.0,
+                check_same_thread=False,
+            )
+            self._conn.row_factory = sqlite3.Row
+            self._conn.execute("PRAGMA foreign_keys = ON;")
+            if str(self.db_path) != ":memory:":
+                self._conn.execute("PRAGMA journal_mode = WAL;")
+        return self._conn
+
+    def initialize(self) -> int:
+        """Apply pending schema migrations and return the current schema version."""
+        conn = self.connect()
+        with conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS schema_migrations (
+                    version INTEGER PRIMARY KEY,
+                    applied_at TEXT NOT NULL
+                );
+                """
+            )
+            rows = conn.execute("SELECT version FROM schema_migrations").fetchall()
+            applied = {int(row["version"]) for row in rows}
+            for version, sql in MIGRATIONS:
+                if version not in applied:
+                    conn.executescript(sql)
+                    conn.execute(
+                        "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                        (version, utc_now().isoformat()),
+                    )
+            current = conn.execute(
+                "SELECT COALESCE(MAX(version), 0) AS v FROM schema_migrations"
+            ).fetchone()
+            return int(current["v"]) if current else 0
+
+    @contextmanager
+    def transaction(self) -> Iterator[sqlite3.Connection]:
+        """Yield a SQLite connection wrapped in an atomic transaction."""
+        conn = self.connect()
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+
+    def close(self) -> None:
+        """Close the SQLite connection if open."""
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None

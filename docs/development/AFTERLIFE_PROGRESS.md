@@ -57,8 +57,9 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A09 | A09.02 | COMPLETE | `2517bf4` | Implemented `ExecutionBudgetCoordinator` across stages |
 | A09 | A09.03 | COMPLETE | `3122086` | Implemented `AfterlifePipeline` end-to-end deterministic workflow |
 | A09 | A09.05 | COMPLETE | `b1d0c72` | Implemented `to_shared_investigation_result` shared result adapter |
-| A09 | A09.06 | COMPLETE | pending | Added end-to-end mocked pipeline integration tests |
-| A10 | A10.01–A10.05 | PENDING | — | SQLite persistence and research caching |
+| A09 | A09.06 | COMPLETE | `1adfc6b` | Added end-to-end mocked pipeline integration tests |
+| A10 | A10.01 | COMPLETE | pending | Implemented versioned SQLite database & migrations (`SQLiteDatabase`) |
+| A10 | A10.02–A10.05 | PENDING | — | Investigation/evidence persistence, provider cache, resilience tests |
 | A11 | A11.01–A11.05 | PENDING | — | CLI (`reexist afterlife ...`) |
 | A12 | A12.01–A12.05 | PENDING | — | Evaluation dataset, security hardening, performance |
 | A13 | A13.01–A13.03 | PENDING | — | Shared agent integration readiness |

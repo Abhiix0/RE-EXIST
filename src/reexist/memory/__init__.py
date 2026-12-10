@@ -1,8 +1,5 @@
-"""Local persistent memory and feedback storage.
+"""Local persistent memory and research caching for RE:EXIST."""
 
-Manages local SQLite storage for developer preferences, investigated
-opportunities, evidence records, dossiers, and explicit user feedback.
+from reexist.memory.database import MIGRATIONS, SQLiteDatabase
 
-Owner: Abhi.
-Status: Foundation stub (implementation scheduled in Phase P07).
-"""
+__all__ = ["MIGRATIONS", "SQLiteDatabase"]
