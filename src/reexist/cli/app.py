@@ -157,7 +157,7 @@ def run_cli(
             )
         if args.command == "history":
             return _handle_history(args, parser=parser)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, asyncio.CancelledError):
         _print_error("Operation cancelled by user.", json_output=json_output)
         return 130
     except ValueError as exc:

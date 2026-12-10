@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from uuid import uuid4
 
 from pydantic import ValidationError
@@ -32,6 +33,7 @@ from reexist.afterlife.investigation.budget import ExecutionBudgetCoordinator
 from reexist.afterlife.investigation.evidence import aggregate_evidence
 from reexist.afterlife.investigation.models import (
     AfterlifeCandidateReport,
+    AfterlifeInvestigationCancelled,
     AfterlifeInvestigationOutput,
     AfterlifeProgressEvent,
     ProgressCallback,
@@ -50,6 +52,7 @@ from reexist.intelligence.osv import OSVClient
 from reexist.intelligence.pypi import PyPIClient
 from reexist.models import (
     ErrorSeverity,
+    EvidenceRecord,
     InvestigationError,
     InvestigationRequest,
     InvestigationResult,
@@ -111,6 +114,7 @@ class AfterlifePipeline:
         *,
         discovery_filter: RepositoryFilter | None = None,
         on_progress: ProgressCallback | None = None,
+        _on_checkpoint: Callable[[AfterlifeInvestigationOutput], None] | None = None,
     ) -> AfterlifeInvestigationOutput:
         """Execute all AFTERLIFE stages deterministically and return detailed output."""
         investigation_id = str(uuid4())
@@ -167,6 +171,38 @@ class AfterlifePipeline:
             )
 
         reports: list[AfterlifeCandidateReport] = []
+
+        def checkpoint(
+            *, evidence_so_far: list[EvidenceRecord] | None = None, stage: str | None = None
+        ) -> None:
+            if _on_checkpoint is None:
+                return
+            evidence, _ = aggregate_evidence(
+                discovery_evidence,
+                *(report.evidence for report in reports),
+                evidence_so_far or [],
+            )
+            _on_checkpoint(
+                AfterlifeInvestigationOutput(
+                    investigation_id=investigation_id,
+                    request_id=request.request_id,
+                    status=InvestigationStatus.CANCELLED,
+                    discovery=discovery_res,
+                    candidate_reports=reports,
+                    evidence=evidence,
+                    errors=all_errors,
+                    unknowns=all_unknowns,
+                    partial_info=PartialResultInfo(
+                        is_partial=True,
+                        completed_stages=[*completed_stages, stage] if stage else completed_stages,
+                        incomplete_stages=["candidate_investigation"],
+                        reason="Investigation cancelled before the remaining stages completed.",
+                    ),
+                    started_at=started_at,
+                )
+            )
+
+        checkpoint()
         for candidate in discovery_res.candidates:
             if not await coordinator.try_reserve_candidate():
                 incomplete_stages.append("remaining_candidates")
@@ -191,6 +227,7 @@ class AfterlifePipeline:
                 issue_limit=20,
             )
             cand_errors.extend(history.errors)
+            checkpoint(evidence_so_far=history.evidence, stage="historical_archaeology")
             commits = history.source_commits
             issues = history.source_issues
 
@@ -250,6 +287,8 @@ class AfterlifePipeline:
                 total_bytes=archaeology.inspected_bytes_count,
             )
             cand_errors.extend(archaeology.errors)
+            stage_evidence = [*history.evidence, *archaeology.evidence]
+            checkpoint(evidence_so_far=stage_evidence, stage="technical_archaeology")
 
             pypi_pkg_name: str | None = None
             for manifest in archaeology.manifests:
@@ -272,6 +311,8 @@ class AfterlifePipeline:
                 pull_requests=prs or [],
             )
             cand_errors.extend(demand.errors)
+            stage_evidence.extend(demand.evidence)
+            checkpoint(evidence_so_far=stage_evidence, stage="surviving_demand")
 
             self._emit(
                 on_progress,
@@ -288,6 +329,8 @@ class AfterlifePipeline:
                 investigation_id=investigation_id,
             )
             cand_errors.extend(dep_health.errors)
+            stage_evidence.extend(dep_health.evidence)
+            checkpoint(evidence_so_far=stage_evidence, stage="dependency_health")
 
             vuln_assessment: VulnerabilityAssessment = await assess_dependency_vulnerabilities(
                 inventory,
@@ -295,6 +338,8 @@ class AfterlifePipeline:
                 investigation_id=investigation_id,
             )
             cand_errors.extend(vuln_assessment.errors)
+            stage_evidence.extend(vuln_assessment.evidence)
+            checkpoint(evidence_so_far=stage_evidence, stage="vulnerability_assessment")
 
             lic_info: GitHubLicenseInfo | None = None
             license_lookup_failed = False
@@ -360,6 +405,7 @@ class AfterlifePipeline:
                     errors=cand_errors,
                 )
             )
+            checkpoint()
 
         if reports:
             completed_stages.append("candidate_investigation")
@@ -414,9 +460,23 @@ class AfterlifePipeline:
         on_progress: ProgressCallback | None = None,
     ) -> InvestigationResult:
         """Execute a bounded AFTERLIFE investigation and return a shared InvestigationResult."""
+        latest: AfterlifeInvestigationOutput | None = None
+
+        def record_checkpoint(output: AfterlifeInvestigationOutput) -> None:
+            nonlocal latest
+            latest = output
+
         try:
-            output = await self.run_detailed(request, on_progress=on_progress)
-        except asyncio.CancelledError:
+            output = await self.run_detailed(
+                request, on_progress=on_progress, _on_checkpoint=record_checkpoint
+            )
+        except asyncio.CancelledError as exc:
+            if latest is not None and latest.evidence:
+                raise AfterlifeInvestigationCancelled(
+                    to_shared_investigation_result(
+                        request, latest.model_copy(update={"completed_at": utc_now()})
+                    )
+                ) from exc
             raise
         except Exception as exc:
             err = InvestigationError(

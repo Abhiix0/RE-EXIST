@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Protocol
 
 from pydantic import AwareDatetime, Field
@@ -88,3 +89,11 @@ class AfterlifeInvestigationService(Protocol):
     ) -> InvestigationResult:
         """Execute a bounded AFTERLIFE investigation and return a shared InvestigationResult."""
         ...
+
+
+class AfterlifeInvestigationCancelled(asyncio.CancelledError):
+    """Cancellation carrying the findings obtained before it was delivered."""
+
+    def __init__(self, result: InvestigationResult) -> None:
+        super().__init__("AFTERLIFE investigation cancelled.")
+        self.result = result

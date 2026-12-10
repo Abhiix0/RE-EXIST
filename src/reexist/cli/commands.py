@@ -15,7 +15,11 @@ from reexist.afterlife.discovery import (
     RepositoryDiscoveryService,
     RepositoryFilter,
 )
-from reexist.afterlife.investigation import AfterlifeProgressEvent, open_investigation_pipeline
+from reexist.afterlife.investigation import (
+    AfterlifeInvestigationCancelled,
+    AfterlifeProgressEvent,
+    open_investigation_pipeline,
+)
 from reexist.cli.app import DiscoveryFactory, PipelineFactory
 from reexist.intelligence.depsdev import DepsDevConfig
 from reexist.intelligence.github import GitHubConfig
@@ -71,16 +75,21 @@ async def run_investigate_command(
         )
         if cache is not None:
             cache.purge_expired(now=utc_now() - timedelta(days=7))
-        async with open_investigation_pipeline(
-            request,
-            github=config,
-            pypi=None if "pypi" in disabled else PyPIConfig(),
-            osv=None if "osv" in disabled else OSVConfig(),
-            depsdev=None if "depsdev" in disabled else DepsDevConfig(),
-            cache=cache,
-            pipeline_factory=pipeline_factory,
-        ) as pipeline:
-            result = await pipeline.investigate(request, on_progress=on_progress)
+        try:
+            async with open_investigation_pipeline(
+                request,
+                github=config,
+                pypi=None if "pypi" in disabled else PyPIConfig(),
+                osv=None if "osv" in disabled else OSVConfig(),
+                depsdev=None if "depsdev" in disabled else DepsDevConfig(),
+                cache=cache,
+                pipeline_factory=pipeline_factory,
+            ) as pipeline:
+                result = await pipeline.investigate(request, on_progress=on_progress)
+        except AfterlifeInvestigationCancelled as exc:
+            if db is not None:
+                InvestigationRepository(db).save_result(request, exc.result)
+            raise
 
         if db is not None:
             InvestigationRepository(db).save_result(request, result)
