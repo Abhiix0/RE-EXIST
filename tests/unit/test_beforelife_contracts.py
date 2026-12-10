@@ -368,3 +368,55 @@ def test_full_beforelife_investigation_result_json_round_trip() -> None:
     assert restored.beforelife_assessment.mvp_plan is not None
     assert restored.score_breakdown is not None
     assert restored.score_breakdown.weighted_total == 76.5
+
+
+@pytest.mark.unit
+def test_backward_compatible_import_paths_and_consistency_guards() -> None:
+    """Legacy import paths remain valid and mismatched verdict/confidence are rejected."""
+    from reexist.models.investigation import (
+        AlternativeSolution as LegacyAlt,
+    )
+    from reexist.models.investigation import (
+        FeasibilityAssessment as LegacyFeas,
+    )
+
+    assert LegacyAlt is AlternativeSolution
+    assert LegacyFeas is FeasibilityAssessment
+
+    with pytest.raises(ValidationError):
+        ScoreBreakdown(demand_evidence_score=float("nan"))
+
+    with pytest.raises(ValidationError):
+        InvestigationResult(
+            request_id="req-mismatch-1",
+            mode=InvestigationMode.BEFORELIFE,
+            status=InvestigationStatus.COMPLETED,
+            summary="Mismatched verdict test",
+            verdict=UnifiedVerdict.BUILD,
+            confidence=ConfidenceLevel.MODERATE,
+            opportunity_verdict=OpportunityVerdict(
+                verdict=UnifiedVerdict.PASS,
+                rationale="Should fail because top-level verdict is BUILD.",
+                confidence=ConfidenceLevel.MODERATE,
+            ),
+            started_at=datetime(2026, 12, 10, 9, 0, tzinfo=UTC),
+            completed_at=datetime(2026, 12, 10, 9, 5, tzinfo=UTC),
+        )
+
+    with pytest.raises(ValidationError):
+        InvestigationResult(
+            request_id="req-mismatch-2",
+            mode=InvestigationMode.BEFORELIFE,
+            status=InvestigationStatus.COMPLETED,
+            summary="Mismatched confidence test",
+            verdict=UnifiedVerdict.BUILD,
+            confidence=ConfidenceLevel.HIGH,
+            confidence_assessment=ConfidenceAssessment(
+                level=ConfidenceLevel.LOW,
+                source_reliability_summary="Single source",
+                independent_evidence_count=1,
+                rationale="Should fail because top-level confidence is HIGH.",
+            ),
+            started_at=datetime(2026, 12, 10, 9, 0, tzinfo=UTC),
+            completed_at=datetime(2026, 12, 10, 9, 5, tzinfo=UTC),
+        )

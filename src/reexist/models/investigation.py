@@ -134,4 +134,15 @@ class InvestigationResult(ReexistBaseModel):
             raise ValueError("Partial investigations must set partial_info.is_partial=True.")
         if self.status == InvestigationStatus.FAILED and not self.errors:
             raise ValueError("Failed investigations must record at least one InvestigationError.")
+        if (
+            self.opportunity_verdict is not None
+            and self.verdict is not None
+            and self.opportunity_verdict.verdict != self.verdict
+        ):
+            raise ValueError("opportunity_verdict.verdict must match top-level verdict.")
+        if (
+            self.confidence_assessment is not None
+            and self.confidence_assessment.level != self.confidence
+        ):
+            raise ValueError("confidence_assessment.level must match top-level confidence.")
         return self
