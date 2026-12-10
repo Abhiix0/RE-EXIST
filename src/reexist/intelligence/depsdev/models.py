@@ -63,3 +63,4 @@ class DepsDevDependencyNode(BaseModel):
     name: str
     version: str
     relation: str = Field(default="UNKNOWN")
+    errors: list[str] = Field(default_factory=list)

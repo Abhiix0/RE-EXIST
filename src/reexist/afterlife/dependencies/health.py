@@ -6,17 +6,34 @@ import asyncio
 import re
 from datetime import datetime
 from enum import StrEnum
+from hashlib import sha256
+from urllib.parse import quote
 
-from pydantic import Field
+from pydantic import AnyUrl, Field, ValidationError
 
 from reexist.afterlife.dependencies.inventory import DependencyEntry, DependencyInventory
-from reexist.intelligence.pypi import PyPIClient, PyPIClientError, PyPINotFoundError
+from reexist.intelligence.depsdev import (
+    DepsDevClient,
+    DepsDevClientError,
+    DepsDevDependencyNode,
+    DepsDevNotFoundError,
+)
+from reexist.intelligence.pypi import (
+    PyPIClient,
+    PyPIClientError,
+    PyPINotFoundError,
+    normalize_pypi_name,
+)
 from reexist.models import (
+    ClaimEpistemicStatus,
     ErrorSeverity,
+    EvidenceRecord,
+    EvidenceReliability,
     InvestigationError,
     ReexistBaseModel,
     Risk,
     RiskSeverity,
+    SourceType,
     utc_now,
 )
 
@@ -42,6 +59,7 @@ class DependencyHealthItem(ReexistBaseModel):
     latest_version: str | None = Field(default=None)
     requires_python: str | None = Field(default=None)
     notes: list[str] = Field(default_factory=list)
+    observed_dependency_nodes: list[DepsDevDependencyNode] = Field(default_factory=list)
 
 
 class DependencyHealthAssessment(ReexistBaseModel):
@@ -51,6 +69,7 @@ class DependencyHealthAssessment(ReexistBaseModel):
     migration_risks: list[Risk] = Field(default_factory=list)
     unknowns: list[str] = Field(default_factory=list)
     errors: list[InvestigationError] = Field(default_factory=list)
+    evidence: list[EvidenceRecord] = Field(default_factory=list)
 
 
 def _python_upper_bound_blocks_target(
@@ -70,6 +89,8 @@ async def assess_dependency_health(
     inventory: DependencyInventory,
     *,
     pypi_client: PyPIClient | None = None,
+    depsdev_client: DepsDevClient | None = None,
+    investigation_id: str | None = None,
     target_python_minor: tuple[int, int] = (3, 12),
     stale_release_days: int = 1095,
     reference_time: datetime | None = None,
@@ -122,11 +143,11 @@ async def assess_dependency_health(
             )
             unknowns.append(f"Package '{entry.normalized_name}' was not found on PyPI.")
             continue
-        except PyPIClientError as exc:
+        except (PyPIClientError, ValidationError, ValueError) as exc:
             errors.append(
                 InvestigationError(
                     code="PYPI_HEALTH_ERROR",
-                    message=str(exc),
+                    message=f"PyPI package lookup failed: {type(exc).__name__}.",
                     component="afterlife.dependencies.health",
                     severity=ErrorSeverity.RECOVERABLE,
                 )
@@ -135,7 +156,7 @@ async def assess_dependency_health(
                 DependencyHealthItem(
                     dependency=entry,
                     status=DependencyHealthStatus.UNKNOWN,
-                    notes=[f"PyPI lookup failed: {exc}"],
+                    notes=[f"PyPI lookup failed: {type(exc).__name__}."],
                 )
             )
             continue
@@ -190,9 +211,74 @@ async def assess_dependency_health(
             )
         )
 
+    evidence: list[EvidenceRecord] = []
+    if depsdev_client is not None:
+        graphs: dict[tuple[str, str], list[DepsDevDependencyNode]] = {}
+        for item in items:
+            entry = item.dependency
+            version = entry.resolved_version
+            if version is None or entry.is_dynamic_unresolved:
+                continue
+            try:
+                name = normalize_pypi_name(entry.normalized_name)
+            except ValueError:
+                unknowns.append(
+                    "A dependency declaration could not be identified as a PyPI package."
+                )
+                continue
+            key = (name, version)
+            if key in graphs:
+                item.observed_dependency_nodes = graphs[key]
+                continue
+            graphs[key] = []
+            try:
+                nodes = await depsdev_client.get_dependencies("pypi", *key)
+            except DepsDevNotFoundError:
+                nodes = []
+            except (DepsDevClientError, ValidationError, ValueError) as exc:
+                errors.append(
+                    InvestigationError(
+                        code="DEPS_DEV_GRAPH_ERROR",
+                        message=f"deps.dev dependency graph lookup failed: {type(exc).__name__}.",
+                        component="afterlife.dependencies.health",
+                        severity=ErrorSeverity.RECOVERABLE,
+                    )
+                )
+                continue
+
+            if not any(node.relation == "SELF" for node in nodes):
+                unknowns.append(f"No usable deps.dev dependency graph for {key[0]} {version}.")
+                continue
+            graphs[key] = nodes
+            item.observed_dependency_nodes = nodes
+            if any(node.errors for node in nodes):
+                unknowns.append(f"deps.dev reported resolution errors for {key[0]} {version}.")
+            if investigation_id is not None:
+                name_segment, version_segment = (quote(part, safe="") for part in key)
+                url = (
+                    f"{str(depsdev_client.config.base_url).rstrip('/')}/v3/systems/pypi/"
+                    f"packages/{name_segment}/versions/{version_segment}:dependencies"
+                )
+                evidence.append(
+                    EvidenceRecord(
+                        evidence_id=f"depsdev-graph-{sha256(url.encode()).hexdigest()}",
+                        investigation_id=investigation_id,
+                        source_url=AnyUrl(url),
+                        source_type=SourceType.DEPS_DEV,
+                        claim=(f"deps.dev returned a dependency graph for {key[0]} {version}."),
+                        extract=(
+                            f"{len(nodes)} nodes including the root. The graph describes a "
+                            "reference environment. The repository installation was not run."
+                        ),
+                        epistemic_status=ClaimEpistemicStatus.VERIFIED_OBSERVATION,
+                        reliability=EvidenceReliability.HIGH,
+                    )
+                )
+
     return DependencyHealthAssessment(
         items=items,
         migration_risks=risks,
         unknowns=unknowns,
         errors=errors,
+        evidence=evidence,
     )

@@ -176,8 +176,11 @@ class DepsDevClient:
         if not isinstance(payload, dict):
             raise DepsDevClientError("Expected JSON object from deps.dev dependencies endpoint.")
 
+        raw_nodes = payload.get("nodes", [])
+        if not isinstance(raw_nodes, list):
+            raise DepsDevClientError("Invalid node list from deps.dev dependencies endpoint.")
         nodes: list[DepsDevDependencyNode] = []
-        for raw_node in payload.get("nodes", []):
+        for raw_node in raw_nodes:
             if not isinstance(raw_node, dict):
                 continue
             vk = raw_node.get("versionKey", {})
@@ -188,6 +191,7 @@ class DepsDevClient:
                         name=str(vk["name"]),
                         version=str(vk.get("version", "")),
                         relation=str(raw_node.get("relation", "UNKNOWN")),
+                        errors=raw_node.get("errors", []),
                     )
                 )
         return nodes

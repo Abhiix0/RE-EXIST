@@ -11,6 +11,7 @@ from reexist.afterlife.dependencies import (
     assess_dependency_health,
     build_dependency_inventory,
 )
+from reexist.intelligence.depsdev import DepsDevClient, DepsDevConfig
 from reexist.intelligence.pypi import PyPIClient
 
 
@@ -55,3 +56,43 @@ async def test_assess_dependency_health_detects_python_blockers_and_outdated_pin
     assert by_name["oldpkg"].status == DependencyHealthStatus.UNSUPPORTED_PYTHON
     assert by_name["stale"].status == DependencyHealthStatus.POTENTIALLY_DISCONTINUED
     assert health.migration_risks
+
+
+@pytest.mark.parametrize("outcome", ["missing", "timeout", "budget"])
+async def test_depsdev_failure_preserves_inventory_and_pypi_metadata(outcome: str) -> None:
+    manifest = parse_manifest_file(
+        "pyproject.toml",
+        '[project]\nname="app"\ndependencies=["pkg==1.0", "unresolved>=2"]\n',
+    )
+    inventory = build_dependency_inventory([manifest])
+    calls: list[str] = []
+
+    def depsdev_handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if outcome == "timeout":
+            raise httpx.ReadTimeout("mock timeout")
+        return httpx.Response(404)
+
+    def pypi_handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, json={"info": {"name": request.url.path.split("/")[2], "version": "2.0"}}
+        )
+
+    async with (
+        DepsDevClient(
+            DepsDevConfig(request_budget=1), http_transport=httpx.MockTransport(depsdev_handler)
+        ) as depsdev,
+        PyPIClient(http_transport=httpx.MockTransport(pypi_handler)) as pypi,
+    ):
+        if outcome == "budget":
+            await assess_dependency_health(inventory, depsdev_client=depsdev)
+        result = await assess_dependency_health(
+            inventory, pypi_client=pypi, depsdev_client=depsdev, investigation_id="fixture"
+        )
+
+    assert calls == ["/v3/systems/pypi/packages/pkg/versions/1.0:dependencies"]
+    assert result.items[0].latest_version == "2.0"
+    assert result.items[0].dependency.resolved_version == "1.0"
+    assert not result.evidence
+    assert bool(result.errors) == (outcome != "missing")
+    assert bool(result.unknowns) == (outcome == "missing")

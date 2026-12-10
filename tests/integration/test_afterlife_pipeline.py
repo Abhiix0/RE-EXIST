@@ -373,6 +373,30 @@ def test_cli_uses_provider_composition(
             requests.append((provider, request.url.path))
             if provider == "pypi":
                 return httpx.Response(200, json={"info": {"name": "requests", "version": "2.32.0"}})
+            if provider == "depsdev":
+                return httpx.Response(
+                    200,
+                    json={
+                        "nodes": [
+                            {
+                                "versionKey": {
+                                    "system": "PYPI",
+                                    "name": "requests",
+                                    "version": "2.31.0",
+                                },
+                                "relation": "SELF",
+                            },
+                            {
+                                "versionKey": {
+                                    "system": "PYPI",
+                                    "name": "urllib3",
+                                    "version": "2.0.0",
+                                },
+                                "relation": "DIRECT",
+                            },
+                        ]
+                    },
+                )
             if osv_mode == "failed":
                 return httpx.Response(403)
             return httpx.Response(200, json={"vulns": [{"id": "GHSA-fixture"}]})
@@ -393,6 +417,11 @@ def test_cli_uses_provider_composition(
     assert {"github", "pypi", "depsdev"} <= set(opened)
     assert ("osv" in opened) == (osv_mode != "disabled")
     assert ("pypi", "/pypi/requests/json") in requests
+    assert (
+        "depsdev",
+        "/v3/systems/pypi/packages/requests/versions/2.31.0:dependencies",
+    ) in requests
+    assert any(record["source_type"] == "deps_dev" for record in result["evidence"])
     assert (("osv", "/v1/query") in requests) == (osv_mode != "disabled")
     if osv_mode == "failed":
         assert result["status"] == "partial"

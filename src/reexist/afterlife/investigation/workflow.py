@@ -309,6 +309,8 @@ class AfterlifePipeline:
             dep_health: DependencyHealthAssessment = await assess_dependency_health(
                 inventory,
                 pypi_client=self._pypi,
+                depsdev_client=self._depsdev,
+                investigation_id=investigation_id,
             )
             cand_errors.extend(dep_health.errors)
 
@@ -354,8 +356,10 @@ class AfterlifePipeline:
                 history.evidence,
                 demand.evidence,
                 archaeology.evidence,
+                dep_health.evidence,
                 vuln_assessment.evidence,
             )
+            cand_unknowns.extend(dep_health.unknowns)
             cand_unknowns.extend(recovery.unknowns)
             all_errors.extend(cand_errors)
             all_unknowns.extend(cand_unknowns)
