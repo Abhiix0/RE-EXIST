@@ -10,6 +10,10 @@ from reexist.afterlife.archaeology.python_ast import (
     PythonFileAnalysis,
     analyze_python_source,
 )
+from reexist.afterlife.archaeology.service import (
+    TechnicalArchaeologyAssessment,
+    TechnicalArchaeologyService,
+)
 from reexist.afterlife.archaeology.structure import (
     RepositoryStructure,
     analyze_repository_structure,
@@ -25,6 +29,8 @@ __all__ = [
     "PythonFileAnalysis",
     "RepositoryStructure",
     "StaticInspectionBudget",
+    "TechnicalArchaeologyAssessment",
+    "TechnicalArchaeologyService",
     "TestAndCIAssessment",
     "analyze_python_source",
     "analyze_repository_structure",
