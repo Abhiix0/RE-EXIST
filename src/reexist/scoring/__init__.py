@@ -6,4 +6,3 @@ independent of suitability and unknown factors distinct from negatives.
 Owner: Shared (scoring lead: Developer B).
 Status: Foundation stub (implementation scheduled in Phase P06).
 """
-

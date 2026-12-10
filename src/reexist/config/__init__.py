@@ -6,4 +6,3 @@ optional developer constraints without requiring paid services.
 Owner: Shared.
 Status: Foundation stub (implementation scheduled in Phase P02/P07).
 """
-

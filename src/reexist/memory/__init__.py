@@ -6,4 +6,3 @@ opportunities, evidence records, dossiers, and explicit user feedback.
 Owner: Abhi.
 Status: Foundation stub (implementation scheduled in Phase P07).
 """
-

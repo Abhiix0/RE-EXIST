@@ -124,4 +124,3 @@ class ErrorSeverity(StrEnum):
     WARNING = "warning"
     RECOVERABLE = "recoverable"
     FATAL = "fatal"
-

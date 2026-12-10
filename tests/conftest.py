@@ -1,6 +1,13 @@
 """Shared pytest fixtures for RE:EXIST test suites."""
 
 import pytest
+from tests.fixtures import (
+    make_budget,
+    make_completed_result,
+    make_evidence_record,
+    make_partial_result,
+    make_request,
+)
 
 from reexist.models import (
     EvidenceRecord,
@@ -8,13 +15,6 @@ from reexist.models import (
     InvestigationMode,
     InvestigationRequest,
     InvestigationResult,
-)
-from tests.fixtures import (
-    make_budget,
-    make_completed_result,
-    make_evidence_record,
-    make_partial_result,
-    make_request,
 )
 
 
@@ -52,4 +52,3 @@ def sample_completed_result() -> InvestigationResult:
 def sample_partial_result() -> InvestigationResult:
     """Return a valid partial investigation result."""
     return make_partial_result()
-
