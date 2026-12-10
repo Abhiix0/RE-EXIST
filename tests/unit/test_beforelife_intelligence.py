@@ -33,7 +33,6 @@ async def test_beforelife_gateway_reuses_github_and_pypi_clients() -> None:
                             "created_at": "2026-11-01T10:00:00Z",
                             "updated_at": "2026-12-01T10:00:00Z",
                             "body": "Fails when paths contain spaces.",
-                            "user": {"login": "dev1"},
                         }
                     ],
                 },
@@ -49,6 +48,7 @@ async def test_beforelife_gateway_reuses_github_and_pypi_clients() -> None:
                             "id": 202,
                             "name": "tool",
                             "full_name": "org/tool",
+                            "owner": {"login": "org", "id": 1},
                             "html_url": "https://github.com/org/tool",
                             "description": "Existing CLI tool",
                             "language": "Python",

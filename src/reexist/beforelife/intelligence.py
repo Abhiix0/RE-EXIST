@@ -5,7 +5,7 @@ from __future__ import annotations
 from reexist.intelligence.depsdev import (
     DepsDevClient,
     DepsDevClientError,
-    DepsDevDependencyGraph,
+    DepsDevDependencyNode,
 )
 from reexist.intelligence.github import (
     GitHubClient,
@@ -81,7 +81,7 @@ class BeforelifeIntelligenceGateway:
         if self.github is None:
             return GitHubIssueSearchResult(
                 items=[],
-                pagination=GitHubPaginationInfo(page=1, per_page=1, has_next=False),
+                pagination=GitHubPaginationInfo(pages_fetched=0),
             )
         options = GitHubIssueSearchOptions(
             repository=repository,
@@ -95,7 +95,7 @@ class BeforelifeIntelligenceGateway:
         except GitHubClientError as exc:
             return GitHubIssueSearchResult(
                 items=[],
-                pagination=GitHubPaginationInfo(page=1, per_page=1, has_next=False),
+                pagination=GitHubPaginationInfo(pages_fetched=0),
                 errors=[
                     InvestigationError(
                         code=exc.code,
@@ -119,7 +119,7 @@ class BeforelifeIntelligenceGateway:
             return [], []
         try:
             comments = await self.github.list_issue_comments(
-                full_name, issue_number, max_results=max_results
+                full_name, issue_number, max_items=max_results
             )
             return comments, []
         except GitHubClientError as exc:
@@ -168,19 +168,19 @@ class BeforelifeIntelligenceGateway:
                 )
             ]
 
-    async def get_dependency_graph(
+    async def get_dependencies(
         self,
         system: str,
         name: str,
         version: str,
-    ) -> tuple[DepsDevDependencyGraph | None, list[InvestigationError]]:
-        """Fetch dependency graph via shared DepsDevClient."""
+    ) -> tuple[list[DepsDevDependencyNode], list[InvestigationError]]:
+        """Fetch dependency nodes via shared DepsDevClient."""
         if self.depsdev is None:
-            return None, []
+            return [], []
         try:
-            return await self.depsdev.get_dependency_graph(system, name, version), []
+            return await self.depsdev.get_dependencies(system, name, version), []
         except DepsDevClientError as exc:
-            return None, [
+            return [], [
                 InvestigationError(
                     code="DEPSDEV_CLIENT_ERROR",
                     message=str(exc),
