@@ -16,6 +16,87 @@ from reexist.models import (
 )
 
 
+def detect_maintenance_contradictions(
+    signals: MaintenanceSignals,
+    cfg: DormancyThresholds,
+) -> tuple[list[str], list[ReasoningFactor]]:
+    """Identify contradictory maintenance signals without hiding uncertainty."""
+    contradictions: list[str] = []
+    factors: list[ReasoningFactor] = []
+    recency_days = (
+        signals.days_since_last_commit
+        if signals.days_since_last_commit is not None
+        else signals.days_since_last_push
+    )
+
+    if (
+        recency_days is not None
+        and recency_days > cfg.dormant_commit_days
+        and (signals.maintainer_issue_responses_180d > 0 or signals.recent_pr_merges_180d > 0)
+    ):
+        msg = (
+            f"Old commit history ({recency_days}d) conflicts with recent maintainer "
+            f"engagement (responses={signals.maintainer_issue_responses_180d}, "
+            f"merges={signals.recent_pr_merges_180d})."
+        )
+        contradictions.append(msg)
+        factors.append(
+            ReasoningFactor(
+                signal_name="old_code_active_support",
+                direction="contradictory",
+                explanation=msg,
+            )
+        )
+
+    if signals.automated_commits_365d > 0 and signals.meaningful_commits_365d == 0:
+        msg = (
+            f"Recent commits ({signals.automated_commits_365d}) appear automated/bot-authored "
+            "with zero meaningful maintainer commits."
+        )
+        contradictions.append(msg)
+        factors.append(
+            ReasoningFactor(
+                signal_name="bot_only_commits",
+                direction="contradictory",
+                explanation=msg,
+            )
+        )
+
+    if signals.is_archived and signals.successor_reference:
+        msg = f"Archived repository points to successor '{signals.successor_reference}'."
+        contradictions.append(msg)
+        factors.append(
+            ReasoningFactor(
+                signal_name="archived_with_successor",
+                direction="contradictory",
+                explanation=msg,
+            )
+        )
+
+    if (
+        signals.explicit_signal
+        in {
+            ExplicitLifecycleSignal.EXPLICITLY_DISCONTINUED,
+            ExplicitLifecycleSignal.MOVED_TO_SUCCESSOR,
+        }
+        and recency_days is not None
+        and recency_days <= cfg.active_commit_days
+    ):
+        msg = (
+            f"Explicit discontinuation notice conflicts with recent push/commit ({recency_days}d)."
+        )
+        contradictions.append(msg)
+        factors.append(
+            ReasoningFactor(
+                signal_name="discontinued_with_recent_push",
+                direction="contradictory",
+                explanation=msg,
+            )
+        )
+
+    return contradictions, factors
+
+
 def classify_dormancy(
     signals: MaintenanceSignals,
     *,
@@ -26,7 +107,8 @@ def classify_dormancy(
     cfg = thresholds or DormancyThresholds()
     records = list(evidence_records or [])
     refs = [rec.to_reference() for rec in records]
-    factors: list[ReasoningFactor] = []
+    contradictions, contradiction_factors = detect_maintenance_contradictions(signals, cfg)
+    factors: list[ReasoningFactor] = list(contradiction_factors)
     unknowns: list[str] = []
 
     if signals.missing_signals:
@@ -65,6 +147,7 @@ def classify_dormancy(
             signals=signals,
             thresholds_used=cfg,
             reasoning_factors=factors,
+            contradictions=contradictions,
             unknowns=unknowns,
             evidence_refs=refs,
             evidence_records=records,
@@ -92,6 +175,7 @@ def classify_dormancy(
             signals=signals,
             thresholds_used=cfg,
             reasoning_factors=factors,
+            contradictions=contradictions,
             unknowns=unknowns,
             evidence_refs=refs,
             evidence_records=records,
@@ -113,6 +197,7 @@ def classify_dormancy(
             signals=signals,
             thresholds_used=cfg,
             reasoning_factors=factors,
+            contradictions=contradictions,
             unknowns=unknowns,
             evidence_refs=refs,
             evidence_records=records,
@@ -136,6 +221,7 @@ def classify_dormancy(
             signals=signals,
             thresholds_used=cfg,
             reasoning_factors=factors,
+            contradictions=contradictions,
             unknowns=unknowns,
             evidence_refs=refs,
             evidence_records=records,
@@ -165,6 +251,7 @@ def classify_dormancy(
             signals=signals,
             thresholds_used=cfg,
             reasoning_factors=factors,
+            contradictions=contradictions,
             unknowns=unknowns,
             evidence_refs=refs,
             evidence_records=records,
@@ -196,6 +283,7 @@ def classify_dormancy(
             signals=signals,
             thresholds_used=cfg,
             reasoning_factors=factors,
+            contradictions=contradictions,
             unknowns=unknowns,
             evidence_refs=refs,
             evidence_records=records,
@@ -227,6 +315,7 @@ def classify_dormancy(
             signals=signals,
             thresholds_used=cfg,
             reasoning_factors=factors,
+            contradictions=contradictions,
             unknowns=unknowns,
             evidence_refs=refs,
             evidence_records=records,
@@ -252,6 +341,7 @@ def classify_dormancy(
         signals=signals,
         thresholds_used=cfg,
         reasoning_factors=factors,
+        contradictions=contradictions,
         unknowns=unknowns,
         evidence_refs=refs,
         evidence_records=records,

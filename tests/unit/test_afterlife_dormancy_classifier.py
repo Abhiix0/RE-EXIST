@@ -48,3 +48,25 @@ def test_missing_history_yields_unknown_with_insufficient_confidence() -> None:
     assessment = classify_dormancy(signals)
     assert assessment.status == MaintenanceStatus.UNKNOWN
     assert assessment.confidence == ConfidenceLevel.INSUFFICIENT
+
+
+@pytest.mark.unit
+def test_contradictions_are_surfaced_for_bot_commits_and_old_code_support() -> None:
+    """Contradictory maintenance signals are recorded explicitly in DormancyAssessment."""
+    bot_only = MaintenanceSignals(
+        repository="org/bot-only",
+        days_since_last_commit=15,
+        automated_commits_365d=8,
+        meaningful_commits_365d=0,
+    )
+    bot_assessment = classify_dormancy(bot_only)
+    assert any("automated/bot-authored" in c for c in bot_assessment.contradictions)
+
+    supported_old = MaintenanceSignals(
+        repository="org/supported-old",
+        days_since_last_commit=500,
+        maintainer_issue_responses_180d=3,
+    )
+    supported_assessment = classify_dormancy(supported_old)
+    assert any("Old commit history" in c for c in supported_assessment.contradictions)
+    assert any(f.direction == "contradictory" for f in supported_assessment.reasoning_factors)
