@@ -206,7 +206,8 @@ class StackExchangeForumAdapter:
                 continue
             score = item.get("score")
             answer_count = item.get("answer_count")
-            owner = item.get("owner") if isinstance(item.get("owner"), dict) else {}
+            raw_owner = item.get("owner")
+            owner: dict[str, Any] = raw_owner if isinstance(raw_owner, dict) else {}
             tags = [str(t) for t in item.get("tags", []) if isinstance(t, str)]
             body_excerpt = str(item.get("body_markdown") or item.get("body") or title).strip()
             candidates.append(
@@ -358,18 +359,18 @@ class BeforelifeDiscoveryService:
             web_res = await self._web_search.search(
                 SearchRequest(query=f"{query} workaround problem", max_results=max_per_source)
             )
-            for hit in web_res.hits:
+            for web_hit in web_res.hits:
                 candidates.append(
                     DiscoveryCandidate(
-                        candidate_id=f"web-{_sha256_text(str(hit.url))[:16]}",
+                        candidate_id=f"web-{_sha256_text(str(web_hit.url))[:16]}",
                         strategy=DiscoveryStrategyKind.WORKFLOW_FRUSTRATION,
-                        title=hit.title[:500],
-                        raw_text=hit.snippet[:10_000] or hit.title[:500],
-                        source_url=hit.url,
+                        title=web_hit.title[:500],
+                        raw_text=web_hit.snippet[:10_000] or web_hit.title[:500],
+                        source_url=web_hit.url,
                         source_type=SourceType.WEB_PAGE,
-                        community_or_repo=hit.source_provider,
-                        retrieved_at=hit.retrieved_at,
-                        content_hash=_sha256_text(hit.title, hit.snippet),
+                        community_or_repo=web_hit.source_provider,
+                        retrieved_at=web_hit.retrieved_at,
+                        content_hash=_sha256_text(web_hit.title, web_hit.snippet),
                     )
                 )
             errors.extend(web_res.errors)
