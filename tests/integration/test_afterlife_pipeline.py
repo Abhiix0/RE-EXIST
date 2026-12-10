@@ -42,6 +42,7 @@ def _make_gh_transport(
     forks_payload: list[dict[str, object]] | None = None,
     fail_issues: bool = False,
     cancel_on_tree: bool = False,
+    requested_paths: list[str] | None = None,
 ) -> httpx.MockTransport:
     now = datetime(2026, 12, 10, tzinfo=UTC)
     pyproject_b64 = base64.b64encode(
@@ -53,6 +54,8 @@ def _make_gh_transport(
 
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
+        if requested_paths is not None:
+            requested_paths.append(path)
         if path == f"/repos/{full_name}":
             return httpx.Response(
                 200,
@@ -114,7 +117,7 @@ def _make_gh_transport(
                     "content": readme_b64,
                 },
             )
-        if path == f"/repos/{full_name}/git/trees/main":
+        if path == f"/repos/{full_name}/git/trees/1234567abcdef":
             if cancel_on_tree:
                 raise asyncio.CancelledError
             return httpx.Response(
@@ -134,6 +137,7 @@ def _make_gh_transport(
                 },
             )
         if path == f"/repos/{full_name}/contents/pyproject.toml":
+            assert request.url.params.get("ref") == "1234567abcdef"
             return httpx.Response(
                 200,
                 json={
@@ -363,11 +367,12 @@ def test_cli_uses_provider_composition(
 ) -> None:
     opened: list[str] = []
     requests: list[tuple[str, str]] = []
+    github_requests: list[str] = []
 
     def transport_factory(provider: str) -> httpx.MockTransport:
         opened.append(provider)
         if provider == "github":
-            return _make_gh_transport()
+            return _make_gh_transport(requested_paths=github_requests)
 
         def handler(request: httpx.Request) -> httpx.Response:
             requests.append((provider, request.url.path))
@@ -422,6 +427,8 @@ def test_cli_uses_provider_composition(
         "/v3/systems/pypi/packages/requests/versions/2.31.0:dependencies",
     ) in requests
     assert any(record["source_type"] == "deps_dev" for record in result["evidence"])
+    for endpoint in ("commits", "issues", "readme"):
+        assert github_requests.count(f"/repos/org/tool/{endpoint}") == 1
     assert (("osv", "/v1/query") in requests) == (osv_mode != "disabled")
     if osv_mode == "failed":
         assert result["status"] == "partial"

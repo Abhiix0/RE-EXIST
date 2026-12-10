@@ -43,6 +43,9 @@ class HistoricalAssessment(ReexistBaseModel):
     unknowns: list[str] = Field(default_factory=list)
     errors: list[InvestigationError] = Field(default_factory=list)
     partial_info: PartialResultInfo = Field(default_factory=PartialResultInfo)
+    source_commits: list[GitHubCommit] | None = Field(default=None, exclude=True)
+    source_issues: list[GitHubIssue] | None = Field(default=None, exclude=True)
+    source_readme: GitHubFileContent | None = Field(default=None, exclude=True)
 
 
 class HistoricalArchaeologyService:
@@ -62,6 +65,7 @@ class HistoricalArchaeologyService:
         issues: list[GitHubIssue] | None = None,
         forks: list[GitHubFork] | None = None,
         readme: GitHubFileContent | None = None,
+        issue_limit: int = 10,
     ) -> HistoricalAssessment:
         """Build a HistoricalAssessment, fetching missing inputs safely within budget."""
         completed_stages: list[str] = []
@@ -99,9 +103,13 @@ class HistoricalArchaeologyService:
                 incomplete_stages.append("releases")
                 errors.append(to_investigation_error(exc, component="afterlife.history.releases"))
 
+        historical_issues = issues
         if issues is None:
             try:
-                issues = await self._client.list_issues(full_name, max_pages=1, max_items=10)
+                issues = await self._client.list_issues(
+                    full_name, max_pages=1, max_items=issue_limit
+                )
+                historical_issues = issues[:10]
                 completed_stages.append("issues")
             except asyncio.CancelledError:
                 raise
@@ -137,14 +145,14 @@ class HistoricalArchaeologyService:
             investigation_id=investigation_id,
             commits=commits,
             releases=releases,
-            issues=issues,
+            issues=historical_issues,
         )
         lifecycle = extract_project_lifecycle(
             repo,
             repository_name=full_name,
             readme=readme,
             releases=releases,
-            issues=issues,
+            issues=historical_issues,
         )
 
         explicit_successor: str | None = None
@@ -172,6 +180,9 @@ class HistoricalArchaeologyService:
             evidence=timeline.evidence_records,
             unknowns=unknowns,
             errors=errors,
+            source_commits=commits,
+            source_issues=issues,
+            source_readme=readme,
             partial_info=PartialResultInfo(
                 is_partial=is_partial,
                 completed_stages=completed_stages,

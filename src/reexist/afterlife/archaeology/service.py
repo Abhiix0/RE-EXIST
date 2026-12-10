@@ -71,10 +71,12 @@ class TechnicalArchaeologyService:
         *,
         investigation_id: str,
         ref: str = "HEAD",
+        commit_sha: str | None = None,
         budget: StaticInspectionBudget | None = None,
     ) -> TechnicalArchaeologyAssessment:
         """Inspect repository structure, manifests, Python ASTs, and test/CI config."""
         cfg = budget or StaticInspectionBudget()
+        content_ref = commit_sha or ref
         errors: list[InvestigationError] = []
         unknowns: list[str] = []
         evidence: list[EvidenceRecord] = []
@@ -82,7 +84,9 @@ class TechnicalArchaeologyService:
 
         tree: GitHubTree | None = None
         try:
-            tree = await self._client.get_repository_tree(full_name, ref=ref, recursive=True)
+            tree = await self._client.get_repository_tree(
+                full_name, ref=content_ref, recursive=True
+            )
         except asyncio.CancelledError:
             raise
         except (GitHubClientError, ValidationError, ValueError) as exc:
@@ -123,7 +127,7 @@ class TechnicalArchaeologyService:
                 file_obj = await self._client.get_file_content(
                     full_name,
                     path,
-                    ref=plan.commit_sha,
+                    ref=content_ref,
                 )
             except asyncio.CancelledError:
                 raise
@@ -151,8 +155,7 @@ class TechnicalArchaeologyService:
             lower_name = path.rsplit("/", 1)[-1].lower()
             src_url = AnyUrl(
                 str(
-                    file_obj.html_url
-                    or f"https://github.com/{full_name}/blob/{plan.commit_sha}/{path}"
+                    file_obj.html_url or f"https://github.com/{full_name}/blob/{content_ref}/{path}"
                 )
             )
 
@@ -182,7 +185,7 @@ class TechnicalArchaeologyService:
                         investigation_id=investigation_id,
                         source_url=src_url,
                         source_type=SourceType.GITHUB_REPO,
-                        claim=f"Parsed manifest {path} at commit {plan.commit_sha[:7]}.",
+                        claim=f"Parsed manifest {path} at Git ref {content_ref}.",
                         extract=(
                             f"requires_python={manifest.requires_python}, "
                             f"deps={len(manifest.dependencies)}"
@@ -224,7 +227,7 @@ class TechnicalArchaeologyService:
         is_partial = bool(errors or tree.truncated or plan.skipped_paths or budget_limited)
         return TechnicalArchaeologyAssessment(
             repository=full_name,
-            commit_sha=plan.commit_sha,
+            commit_sha=commit_sha or plan.commit_sha,
             structure=structure,
             plan=plan,
             manifests=manifests,

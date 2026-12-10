@@ -188,29 +188,11 @@ class AfterlifePipeline:
                 full_name,
                 investigation_id=investigation_id,
                 repo=repo,
+                issue_limit=20,
             )
             cand_errors.extend(history.errors)
-
-            # Fetch commits/issues/prs/readme only if not already available or via client
-            try:
-                commits = await self._github.list_commits(full_name, max_pages=1, max_items=15)
-            except asyncio.CancelledError:
-                raise
-            except (GitHubClientError, ValidationError, ValueError) as exc:
-                commits = None
-                cand_errors.append(
-                    to_investigation_error(exc, component="afterlife.pipeline.commits")
-                )
-
-            try:
-                issues = await self._github.list_issues(full_name, max_pages=1, max_items=20)
-            except asyncio.CancelledError:
-                raise
-            except (GitHubClientError, ValidationError, ValueError) as exc:
-                issues = None
-                cand_errors.append(
-                    to_investigation_error(exc, component="afterlife.pipeline.issues")
-                )
+            commits = history.source_commits
+            issues = history.source_issues
 
             try:
                 prs = await self._github.list_pull_requests(full_name, max_pages=1, max_items=15)
@@ -220,21 +202,13 @@ class AfterlifePipeline:
                 prs = None
                 cand_errors.append(to_investigation_error(exc, component="afterlife.pipeline.prs"))
 
-            try:
-                readme_obj = await self._github.get_readme(full_name)
-                readme_text = readme_obj.decoded_text
-            except asyncio.CancelledError:
-                raise
-            except (GitHubClientError, ValidationError, ValueError):
-                readme_text = None
-
             signals = extract_maintenance_signals(
                 repo,
                 repository_name=full_name,
                 commits=commits,
                 issues=issues,
                 pull_requests=prs,
-                readme_text=readme_text,
+                readme_text=history.source_readme.decoded_text if history.source_readme else None,
             )
             dormancy = classify_dormancy(signals, evidence_records=history.evidence)
 
@@ -264,6 +238,7 @@ class AfterlifePipeline:
                     full_name,
                     investigation_id=investigation_id,
                     ref=repo.default_branch,
+                    commit_sha=commits[0].sha if commits else None,
                     budget=StaticInspectionBudget(
                         max_files=min(15, coordinator.remaining_files),
                         max_requests=min(15, remaining - 1),
