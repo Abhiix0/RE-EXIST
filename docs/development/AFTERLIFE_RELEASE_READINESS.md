@@ -1,5 +1,7 @@
 # AFTERLIFE Release Readiness Assessment (A14.03)
 
+This document records the A14 assessment. The A15 verification and current integration limits appear in the [integration handoff](../integration/AFTERLIFE_A15_HANDOFF.md) and [evaluation](../evaluation/AFTERLIFE_A15_EVALUATION.md).
+
 ## Summary
 
 The AFTERLIFE foundation (`A01`–`A14`) is **independently usable, verified, and packaged** on branch `feat/afterlife-github-client`. Full public RE:EXIST release remains dependent on BEFORELIFE, shared agent orchestration, global scoring, dossier rendering, and joint license approval.

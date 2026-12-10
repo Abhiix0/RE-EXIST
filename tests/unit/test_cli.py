@@ -74,7 +74,7 @@ def test_cli_investigate_discover_and_history_lifecycle(
             "--db-path",
             str(db_path),
             "afterlife",
-            "investigate",
+            "inspect",
             "org/tool",
             "--json",
         ],

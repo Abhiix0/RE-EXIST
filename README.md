@@ -9,18 +9,18 @@ RE:EXIST is a local-first, CLI-first software opportunity intelligence product b
 
 A shared cross-lifecycle intelligence layer compares creation, revival, modernization, and extension strategies using verifiable, source-traceable evidence.
 
-## Current Status (Phase 00: Shared Engineering Foundation)
+## Current status
 
 | Area | Status | Notes |
 |---|---|---|
 | Package layout (`src/reexist/`) | **Implemented** | 12 module boundaries established under `src` layout |
 | Shared data contracts (`reexist.models`) | **Implemented (Provisional)** | Pydantic v2 models and enums; pending joint approval |
-| Intelligence providers (`reexist.intelligence`) | **Implemented** | Read-only async GitHub (`2022-11-28`), PyPI, deps.dev, and OSV clients |
+| Intelligence providers (`reexist.intelligence`) | **Implemented** | GitHub REST and issue search, PyPI, deps.dev, and OSV. Optional GitHub.com Discussions client verified with mocks. |
 | AFTERLIFE engine (`reexist.afterlife`) | **Implemented (Standalone)** | Discovery, dormancy, history, demand, static archaeology, deps/licensing, recovery, pipeline, `AfterlifeToolset` |
-| Local persistence (`reexist.memory`) | **Implemented** | Versioned SQLite storage, evidence persistence, bounded provider cache, feedback |
-| CLI (`reexist.cli`) | **Implemented (AFTERLIFE & History)** | `reexist afterlife investigate/discover` and `reexist history list/show/evidence/export/delete` |
+| Local persistence (`reexist.memory`) | **Implemented** | SQLite investigation history, provenance, feedback, and caching for public deps.dev dependency graphs |
+| CLI (`reexist.cli`) | **Implemented (AFTERLIFE & History)** | `reexist afterlife inspect/investigate/discover` and `reexist history list/show/evidence/export/delete` |
 | Engineering tooling & CI | **Implemented** | `uv`, Hatchling, Ruff, mypy (`strict`), pytest, GitHub Actions |
-| BEFORELIFE, `agent`, `scoring`, `dossiers` | **Planned (Other Developer)** | Owned by Developer B; not yet implemented |
+| BEFORELIFE, shared agent, scoring, dossiers | **Separate integration** | End-to-end shared product verification is pending. |
 
 ## Local Development Setup
 
@@ -48,7 +48,20 @@ uv run pytest
 uv build
 ```
 
-Optional environment overrides can be placed in `.env` (copied from `.env.example`). Never commit `.env` or credentials.
+Export the environment overrides your workflow needs. `.env.example` lists example values. Keep credentials out of Git.
+
+## Standalone AFTERLIFE
+
+```bash
+uv run reexist afterlife discover "python developer tools" --language Python
+uv run reexist afterlife inspect pallets/itsdangerous --max-requests 40 --max-duration 180
+uv run reexist history list
+uv run reexist history evidence <investigation-id> --json
+```
+
+`investigate` is an alias for the same workflow. Discovery currently takes a topic argument even when language is supplied. Saved investigations use `REEXIST_DB_PATH` or `./data/reexist.sqlite3`. Pass `--no-save` to skip SQLite use, `--no-cache` to bypass the research cache, or repeat `--disable-provider` with `pypi`, `osv` or `depsdev` to control ecosystem lookups.
+
+The investigation can run with anonymous GitHub REST access. Evidence and partial results remain usable when a request limit, provider error, or cancellation interrupts the workflow. The CLI exposes provider outcomes in human-readable progress. The default CLI activates GitHub, PyPI, OSV and deps.dev where relevant. [Integration handoff](docs/integration/AFTERLIFE_A15_HANDOFF.md) · [Evaluation](docs/evaluation/AFTERLIFE_A15_EVALUATION.md)
 
 ## Architecture & Module Ownership
 
@@ -56,16 +69,16 @@ RE:EXIST uses one repository, one product, and one reasoning agent. `BEFORELIFE`
 
 | Module | Ownership | Responsibility | Status |
 |---|---|---|---|
-| `reexist.afterlife` | Abhi | Repository discovery, dormancy classification, recovery planning | Stub |
-| `reexist.beforelife` | Developer B | Problem discovery, clustering, demand validation, MVP definition | Stub |
-| `reexist.intelligence` | Abhi | Read-only GitHub, PyPI, deps.dev, OSV, and static analysis adapters | Stub |
-| `reexist.memory` | Abhi | Local SQLite persistence for investigations, evidence, and feedback | Stub |
-| `reexist.cli` | Abhi | `reexist` CLI commands and progress reporting | Minimal entrypoint |
+| `reexist.afterlife` | Abhi | Repository discovery, dormancy classification, recovery planning | Standalone workflows implemented |
+| `reexist.beforelife` | Developer B | Problem discovery, clustering, demand validation, MVP definition | Separate integration |
+| `reexist.intelligence` | Abhi | Read-only GitHub, PyPI, deps.dev and OSV adapters | Implemented |
+| `reexist.memory` | Abhi | Local SQLite persistence for investigations, evidence, and feedback | Implemented |
+| `reexist.cli` | Abhi | `reexist` CLI commands and progress reporting | AFTERLIFE and history implemented |
 | `reexist.agent` | Shared (Dev B lead) | Single-agent orchestration and budget enforcement | Stub |
 | `reexist.scoring` | Shared (Dev B lead) | Rubric scoring, eligibility gates, and confidence evaluation | Stub |
 | `reexist.dossiers` | Shared (Dev B lead) | Terminal, Markdown, and sanitized JSON dossier generation | Stub |
 | `reexist.models` | Shared | Provider-independent Pydantic v2 contracts | Implemented (Provisional) |
-| `reexist.tools` | Shared | Deterministic, read-only tool interfaces | Stub |
+| `reexist.tools` | Shared | Deterministic tooling, bounded HTTP and request accounting | Shared transport and request tracker implemented |
 | `reexist.evidence` | Shared | Evidence normalization, verification, and traceability | Stub |
 | `reexist.config` | Shared | Local configuration and developer profile | Stub |
 

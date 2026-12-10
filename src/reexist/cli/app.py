@@ -29,7 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Build the top-level `reexist` CLI argument parser."""
     parser = argparse.ArgumentParser(
         prog="reexist",
-        description="RE:EXIST — Single-agent software opportunity intelligence.",
+        description="RE:EXIST single-agent software opportunity intelligence.",
     )
     parser.add_argument(
         "--version",
@@ -59,7 +59,8 @@ def build_parser() -> argparse.ArgumentParser:
     afterlife_sub = afterlife_parser.add_subparsers(dest="afterlife_command")
 
     inv_parser = afterlife_sub.add_parser(
-        "investigate",
+        "inspect",
+        aliases=["investigate"],
         help="Investigate a specific GitHub repository (owner/repo).",
     )
     inv_parser.add_argument("repository", help="GitHub repository slug (owner/repo).")
@@ -196,7 +197,7 @@ async def _handle_afterlife(
     from reexist.cli.commands import run_discover_command, run_investigate_command
 
     cfg = github_config or GitHubConfig.from_env()
-    if sub == "investigate":
+    if sub in {"investigate", "inspect"}:
         return await run_investigate_command(
             args,
             config=cfg,

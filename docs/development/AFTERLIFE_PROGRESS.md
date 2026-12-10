@@ -1,6 +1,6 @@
 # AFTERLIFE Execution Ledger
 
-Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit hashes are recorded from actual Git history.
+Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A15`). Commit hashes are recorded from actual Git history.
 
 ## Status Legend
 `PENDING` | `IN PROGRESS` | `COMPLETE` | `ALREADY COMPLETE` | `BLOCKED` | `DEFERRED WITH JUSTIFICATION`
@@ -59,14 +59,14 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A09 | A09.05 | COMPLETE | `b1d0c72` | Implemented `to_shared_investigation_result` shared result adapter |
 | A09 | A09.06 | COMPLETE | `1adfc6b` | Added end-to-end mocked pipeline integration tests |
 | A10 | A10.01 | COMPLETE | `ae27123` | Implemented versioned SQLite database & migrations (`SQLiteDatabase`) |
-| A10 | A10.02 | COMPLETE | pending | Implemented `InvestigationRepository` & `EvidenceRepository` (A10.02/A10.03) |
+| A10 | A10.02 | COMPLETE | `cb70f96` | Implemented `InvestigationRepository` & `EvidenceRepository` (A10.02/A10.03) |
 | A10 | A10.03 | ALREADY COMPLETE | — | `EvidenceRepository` implemented alongside `InvestigationRepository` in `repositories.py` |
 | A10 | A10.04 | COMPLETE | `20fa046` | Implemented bounded, credential-safe `ProviderCache` |
 | A10 | A10.05 | COMPLETE | `6907368` | Added SQLite resilience tests & local storage documentation |
 | A11 | A11.01–A11.05 | COMPLETE | `4a83ca6` | Implemented `reexist` CLI (`afterlife investigate/discover`, `history list/show/evidence/export/delete`) |
 | A12 | A12.01–A12.05 | COMPLETE | `d2057e9` | Added curated 6-case evaluation dataset, optional live eval, and security audit tests |
 | A13 | A13.01–A13.03 | COMPLETE | `c48e71e` | Exposed `AfterlifeToolset`, cross-foundation handoff tests, and integration docs |
-| A14 | A14.01–A14.03 | COMPLETE | pending | Verified packaging, updated docs, and recorded release-readiness audit |
+| A14 | A14.01–A14.03 | COMPLETE | `1f33b27` | Verified packaging, updated docs, and recorded release-readiness audit |
 
 ## Next Checkpoint
 `COMPLETE — AFTERLIFE A01R–A14 finished; awaiting joint P01/agent integration and license approval.`
@@ -86,6 +86,27 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A15.09 | COMPLETE | Optional GitHub.com Discussions client with fixed read-only GraphQL queries, cursor pagination, partial results, credential isolation and rate telemetry. Standalone; callers pass a shared request tracker. Live compatibility pending because GITHUB_TOKEN was absent. Targeted: 9 passed. Full suite: 226 passed, 2 skipped, 2 collection warnings. Ruff, format and mypy passed. |
 | A15.10 | COMPLETE | Added tree, PyPI and license evidence, observation-specific commit, manifest and OSV IDs, and recovery references. Contradictory license observations round-trip through SQLite. Failed license queries retain uncertainty. Missing recommendations remain partial without a fabricated verdict. Targeted: 17 passed. Full suite: 226 passed, 2 skipped, 2 collection warnings. Ruff, format and mypy passed. |
 | A15.11 | COMPLETE | Public CLI and composed service fixtures exercise provider invocation, budget exhaustion, partial failure, cache and reopened storage, license and vulnerability evidence, malicious content and active cancellation. Cancelled runs retain checkpoint evidence and the CLI saves it. Targeted: 21 passed. Full suite: 231 passed, 2 skipped, 2 collection warnings. Ruff, format and mypy passed. |
-| A15.12 | COMPLETE | Eight public HEAD references verified and evaluation fixtures expanded. Live run reached GitHub and stopped at the anonymous rate limit. Live results remain pending. Evaluation: 6 passed, 1 optional skip. Full suite: 232 passed, 2 skipped, 2 collection warnings. Ruff, format and mypy passed. |
+| A15.12 | COMPLETE | Eight public HEAD references verified and evaluation fixtures expanded. Initial GitHub rate limit was recorded. Four bounded live GitHub runs then obtained evidence, and separate live PyPI, OSV and deps.dev requests succeeded. Evaluation: 6 passed, 1 optional skip. Full suite: 232 passed, 2 skipped, 2 collection warnings. Ruff, format and mypy passed. |
 | A15.13 | COMPLETE | Composed response streaming and byte bounds, GitHub path encoding and redirect redaction, safe terminal output, and collection warnings resolved. Targeted: 35 passed. Full suite: 235 passed, 2 skipped, 0 warnings. Ruff, format and mypy passed. Locked runtime pip-audit reported no known vulnerabilities. Historical Gitleaks result was one synthetic fixture. |
-| A15.14 | PENDING | Documentation reconciliation and handoff remain pending. |
+| A15.14 | COMPLETE | Reconciled documentation and delivered the integration handoff. Ruff lint and format, mypy, locked sync and build passed. Full suite: 237 passed, 2 optional skips and 0 warnings. Integration, evaluation and CLI selection: 34 passed and 2 optional skips. A fresh wheel environment returned version 0.1.0 and passed root and inspect help. |
+
+### A15 commit references
+
+| Checkpoint | Commit |
+| --- | --- |
+| A15.01 | `bdda4ee` |
+| A15.02 | `cc00ff4` |
+| A15.03 | `95f9fb4`, `3d41cfa`, `dc6c2f1` |
+| A15.04 | `fa74d8d`, `dc6c2f1` |
+| A15.05 | `699f265` |
+| A15.06 | `51f50f9` |
+| A15.07 | `f93c7d1` |
+| A15.08 | `d8a8a3e` |
+| A15.09 | `3deafab` |
+| A15.10 | `345e1ff` |
+| A15.11 | `636bf43` |
+| A15.12 | `bdfbbb6` |
+| A15.13 | `ad77b4b` |
+| A15.14 | See `docs(integration): finalize verified AFTERLIFE integration handoff` in Git history. |
+
+[Integration handoff](../integration/AFTERLIFE_A15_HANDOFF.md) · [Evaluation](../evaluation/AFTERLIFE_A15_EVALUATION.md)

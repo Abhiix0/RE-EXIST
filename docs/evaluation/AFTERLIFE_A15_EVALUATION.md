@@ -17,7 +17,24 @@ Public repository references were checked on 2026-12-10 UTC. The commit column r
 
 - The deterministic evaluation suite passed six tests, with the optional live case skipped. The composed fixtures cover activity, maturity, archival, discontinuation, possible dormancy, an active fork, a license blocker, and a repository missing from the provider.
 - A sandboxed invocation of the opt-in live test failed with an empty evidence set. An approved CLI retry of `octocat/Hello-World` with retries disabled reached GitHub at 06:06:31 UTC. GitHub returned a primary rate limit response on the first repository request, with approximately 355 seconds to reset. The pipeline finished in about 0.27 seconds, reported the explicit provider error, preserved incomplete-state metadata, and emitted neither evidence nor a recommendation.
-- GitHub REST was attempted once in the approved run. PyPI, deps.dev, and OSV had no applicable retrievals after discovery failed. Live classification agreement, evidence completeness, recovery blocker accuracy, and cross-provider or cache performance remain unmeasured.
+- Initial discovery used one GitHub REST attempt. PyPI, deps.dev, and OSV were never reached in that rate-limited run.
 - The reproducible request-count fixture completed both runs. GitHub requests fell from 13 at `699f265` to 10 with snapshot reuse. An independent saved CLI fixture showed that a second invocation required zero deps.dev graph requests after one in the first run, and revalidation preserved the original evidence timestamp.
 
-The bounded opt-in test accepts `REEXIST_A15_LIVE_REPOSITORY` and emits request counts, elapsed time, status, maintenance assessment, commit, evidence count, and error codes. Run it with `REEXIST_RUN_LIVE_GITHUB_TESTS=1` and `uv run pytest -s -m evaluation tests/evaluation/test_afterlife_live_eval.py`. Use the table as the comparison set after the provider rate window reopens. The legacy fixture suite remains independent of network access.
+The bounded opt-in test accepts `REEXIST_A15_LIVE_REPOSITORY` and emits request counts, elapsed time, status, maintenance assessment, commit, evidence count, and error codes. Run it with `REEXIST_RUN_LIVE_GITHUB_TESTS=1` and `uv run pytest -s -m evaluation tests/evaluation/test_afterlife_live_eval.py`. Use the repository references above as the comparison set. The deterministic fixture suite remains independent of network access.
+
+## Live follow-up after the anonymous rate window reopened
+
+All four opt-in smoke runs obtained evidence within their 15-request cap on 2026-12-10 UTC. The smoke assertion checks evidence and budget. A passing smoke assertion can accompany a partial investigation.
+
+| Repository | Status | Outbound attempts | Seconds | Evidence records | Maintenance | Provider errors |
+| --- | --- | --- | --- | --- | --- | --- |
+| octocat/Hello-World | Completed | GitHub 10 | 5.913 | 15 | Potentially dormant | None |
+| pydantic/pydantic | Partial | GitHub 15 | 8.461 | 28 | Active | GitHub budget exhausted |
+| python/typed_ast | Partial | GitHub 15 | 7.716 | 29 | Archived | PyPI query blocked by the composed budget, GitHub budget exhausted |
+| octocat/Spoon-Knife | Partial | GitHub 10 | 13.320 | 6 | Potentially dormant | GitHub invalid response |
+
+All four inspected commits matched the public Git references in the dataset. Pydantic's active classification agrees with the release evidence. typed-ast's archive status is correct, and the single maintenance label leaves the separate end-of-life observation to the historical evidence. Both demonstration repositories received a potentially dormant maintenance label. Their labels alone provide no basis for an opportunity or market claim.
+
+The 15-request runs sent no network requests to PyPI, OSV, or deps.dev. They therefore establish GitHub retrieval and partial-result behavior only. The cache improvement remains measured with the mocked persisted CLI scenario. Live dependency intelligence, license blocker accuracy, and claim completeness across the full dataset still need measurement. A follow-up evaluation should reserve room for ecosystem retrieval within the shared budget and score opportunity relevance separately from maintenance.
+
+A separate live provider smoke check used one read-only request each. PyPI reported httpx 0.29.0. OSV returned zero advisories for httpx 0.28.1. deps.dev returned seven graph nodes for the same exact version. These checks ran outside the full GitHub investigation and establish provider-level compatibility for those requests.

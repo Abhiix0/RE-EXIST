@@ -1,6 +1,6 @@
 # GitHub Intelligence Client (`reexist.intelligence.github`)
 
-> **Status: Implemented (Phase A01).** Read-only asynchronous data acquisition for AFTERLIFE. Dormancy classification, scoring, and SQLite persistence remain planned for subsequent phases.
+> **Status:** Read-only GitHub REST intelligence, bounded issue search and optional GitHub.com Discussions. The standalone AFTERLIFE workflow uses repository data for dormancy, archaeology and evidence-backed recovery.
 
 ## Architecture
 
