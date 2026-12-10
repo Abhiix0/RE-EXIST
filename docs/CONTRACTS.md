@@ -5,7 +5,7 @@
 ## Design Guarantees
 
 1. **Provider Independence**: Contracts use pure Pydantic v2 models and `StrEnum` values with zero coupling to any LLM provider or HTTP client.
-2. **Source Traceability**: `EvidenceRecord` and `EvidenceReference` require validated `AnyUrl` source locators, `SourceType`, `retrieved_at` timestamps, claims, and extracts.
+2. **Source Traceability**: Records hold validated source URLs, source types, retrieval times, claims and extracts. References carry the originating record ID, URL and source type.
 3. **Timezone-Aware Timestamps**: All datetime fields use Pydantic's `AwareDatetime` (defaulting to UTC via `utc_now()`), rejecting naive timestamps.
 4. **Unknown vs. Negative Distinction**:
    - `FeasibilityStatus.UNKNOWN` is distinct from `FeasibilityStatus.INFEASIBLE`.
@@ -35,6 +35,8 @@
 - `Risk`: Categorized risk with severity, mitigation, and blocker flag
 - `InvestigationError` & `PartialResultInfo`: Structured error and incomplete-stage metadata
 - `InvestigationResult`: Unified output produced by both `BEFORELIFE` and `AFTERLIFE`
+
+AFTERLIFE preserves valid observations on provider failure, budget exhaustion and cancellation. Its adapter emits a partial result when findings do not support a recommendation, because the current shared contract requires a verdict for completed results. Shared scoring and dossier consumers should preserve retrieval timestamps, uncertainty and contradictory observations. [Integration handoff](integration/AFTERLIFE_A15_HANDOFF.md)
 
 ## Representative Examples
 

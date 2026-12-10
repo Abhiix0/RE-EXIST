@@ -6,6 +6,12 @@ from reexist.intelligence.github.config import (
     DEFAULT_GITHUB_API_VERSION,
     GitHubConfig,
 )
+from reexist.intelligence.github.discussions import (
+    GitHubDiscussion,
+    GitHubDiscussionComment,
+    GitHubDiscussionPage,
+    GitHubDiscussionsClient,
+)
 from reexist.intelligence.github.errors import (
     GitHubAuthenticationError,
     GitHubBudgetExhaustedError,
@@ -19,6 +25,11 @@ from reexist.intelligence.github.errors import (
     GitHubResponseError,
     GitHubTimeoutError,
     GitHubTransportError,
+)
+from reexist.intelligence.github.issue_search import (
+    GitHubIssueSearchHit,
+    GitHubIssueSearchOptions,
+    GitHubIssueSearchResult,
 )
 from reexist.intelligence.github.models import (
     GitHubActor,
@@ -63,10 +74,17 @@ __all__ = [
     "GitHubCommit",
     "GitHubConfig",
     "GitHubContributor",
+    "GitHubDiscussion",
+    "GitHubDiscussionComment",
+    "GitHubDiscussionPage",
+    "GitHubDiscussionsClient",
     "GitHubFileContent",
     "GitHubFork",
     "GitHubIssue",
     "GitHubIssueComment",
+    "GitHubIssueSearchHit",
+    "GitHubIssueSearchOptions",
+    "GitHubIssueSearchResult",
     "GitHubLicenseInfo",
     "GitHubLicenseSummary",
     "GitHubNetworkError",

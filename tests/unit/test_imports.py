@@ -34,11 +34,10 @@ def test_cli_entrypoint_executes_without_credentials(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The foundation CLI entrypoint must run cleanly without API keys."""
-    from reexist import __version__
     from reexist.cli import main
 
-    exit_code = main()
+    exit_code = main([])
     captured = capsys.readouterr()
 
     assert exit_code == 0
-    assert __version__ in captured.out
+    assert "RE:EXIST" in captured.out

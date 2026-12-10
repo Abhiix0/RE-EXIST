@@ -76,7 +76,9 @@ async def test_credentials_do_not_leak_in_exceptions_or_cross_origin_calls() -> 
     config = GitHubConfig(token=SecretStr(secret))
 
     def handler(_: httpx.Request) -> httpx.Response:
-        return httpx.Response(500, text="server error")
+        return httpx.Response(
+            302, headers={"Location": f"https://attacker.example.com/?token={secret}"}
+        )
 
     async with GitHubTransport(
         config,
@@ -85,6 +87,29 @@ async def test_credentials_do_not_leak_in_exceptions_or_cross_origin_calls() -> 
         with pytest.raises(GitHubRedirectError) as redirect_exc:
             await transport.get_json("https://attacker.example.com/repos/a/b")
         assert secret not in str(redirect_exc.value)
+        with pytest.raises(GitHubRedirectError) as provider_redirect_exc:
+            await transport.get_json("/repos/a/b")
+        assert secret not in str(provider_redirect_exc.value)
+
+
+async def test_repository_file_paths_encode_literal_percent_signs() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.raw_path == b"/repos/a/b/contents/%252e%252e/module.py"
+        return httpx.Response(
+            200,
+            json={
+                "name": "module.py",
+                "path": "%2e%2e/module.py",
+                "sha": "1234567",
+                "size": 0,
+                "type": "file",
+                "encoding": "base64",
+                "content": "",
+            },
+        )
+
+    async with GitHubClient(http_transport=httpx.MockTransport(handler)) as github:
+        await github.get_file_content("a/b", "%2e%2e/module.py")
 
 
 @pytest.mark.unit
