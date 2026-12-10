@@ -105,7 +105,7 @@ class ProblemClusterer:
     def __init__(
         self,
         *,
-        similarity_threshold: float = 0.25,
+        similarity_threshold: float = 0.20,
         min_shared_tokens: int = 2,
         deduplicator: ObservationDeduplicator | None = None,
     ) -> None:
@@ -130,8 +130,8 @@ class ProblemClusterer:
                 shared = tokens & anchor_tokens
                 if len(shared) < self._min_shared_tokens:
                     continue
-                union = tokens | anchor_tokens
-                sim = len(shared) / len(union) if union else 0.0
+                denom = min(len(tokens), len(anchor_tokens))
+                sim = len(shared) / denom if denom else 0.0
                 if sim >= self._similarity_threshold and sim > best_sim:
                     best_sim = sim
                     best_idx = idx

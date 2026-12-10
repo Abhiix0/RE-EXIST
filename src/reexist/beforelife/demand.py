@@ -66,7 +66,9 @@ class DemandValidator:
         if not timestamps:
             recency_summary = "Publication timestamps unavailable; recency cannot be verified."
         elif stale_only:
-            recency_summary = f"All {len(timestamps)} dated report(s) are older than 180 days (potentially stale)."
+            recency_summary = (
+                f"All {len(timestamps)} dated report(s) are older than 180 days (stale)."
+            )
         else:
             recency_summary = (
                 f"{recent_count} of {len(timestamps)} dated report(s) occurred within 180 days."
