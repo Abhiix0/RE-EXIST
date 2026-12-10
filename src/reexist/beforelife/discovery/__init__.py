@@ -1,5 +1,6 @@
 """Problem discovery contracts and strategies for BEFORELIFE."""
 
+from reexist.beforelife.discovery.extractor import ObservationExtractor
 from reexist.beforelife.discovery.models import (
     DiscoveryBatchResult,
     DiscoveryCandidate,
@@ -18,6 +19,7 @@ __all__ = [
     "DiscoveryCandidate",
     "DiscoveryStrategyKind",
     "HackerNewsForumAdapter",
+    "ObservationExtractor",
     "ProblemObservation",
     "StackExchangeForumAdapter",
 ]
