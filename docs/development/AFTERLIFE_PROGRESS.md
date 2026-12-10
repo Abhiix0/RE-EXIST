@@ -43,8 +43,9 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A06 | A06.05 | COMPLETE | `621ca4f` | Implemented non-executing test & CI structure assessor (`assess_testing_and_ci`) |
 | A06 | A06.06 | COMPLETE | `e05e6a5` | Implemented `TechnicalArchaeologyService` with bounded read-only inspection |
 | A07 | A07.01 | COMPLETE | `4f5e101` | Implemented normalized dependency inventory (`build_dependency_inventory`) |
-| A07 | A07.02 | COMPLETE | pending | Implemented read-only deps.dev v3 ecosystem provider (`reexist.intelligence.depsdev`) |
-| A07 | A07.03–A07.06 | PENDING | — | Dependency health, OSV, vulnerability & license assessment |
+| A07 | A07.02 | COMPLETE | `ea94027` | Implemented read-only deps.dev v3 ecosystem provider (`reexist.intelligence.depsdev`) |
+| A07 | A07.03 | COMPLETE | pending | Implemented dependency health & migration risk analyzer (`assess_dependency_health`) |
+| A07 | A07.04–A07.06 | PENDING | — | OSV provider, vulnerability assessment, license assessment |
 | A08 | A08.01–A08.05 | PENDING | — | Recovery feasibility and modernization planning |
 | A09 | A09.01–A09.06 | PENDING | — | AFTERLIFE end-to-end investigation pipeline |
 | A10 | A10.01–A10.05 | PENDING | — | SQLite persistence and research caching |
