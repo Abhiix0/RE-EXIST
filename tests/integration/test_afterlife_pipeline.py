@@ -1,0 +1,317 @@
+"""Complete mocked end-to-end integration tests for AfterlifePipeline."""
+
+import asyncio
+import base64
+import json
+from datetime import UTC, datetime, timedelta
+
+import httpx
+import pytest
+
+from reexist.afterlife.demand import DemandStatus
+from reexist.afterlife.investigation import AfterlifePipeline, AfterlifeProgressEvent
+from reexist.intelligence.github import GitHubClient, GitHubConfig
+from reexist.intelligence.osv import OSVClient
+from reexist.intelligence.pypi import PyPIClient
+from reexist.models import (
+    FeasibilityStatus,
+    InvestigationBudget,
+    InvestigationMode,
+    InvestigationRequest,
+    InvestigationStatus,
+    MaintenanceStatus,
+    UnifiedVerdict,
+)
+
+
+def _make_gh_transport(
+    *,
+    full_name: str = "org/tool",
+    pushed_days_ago: int = 500,
+    license_spdx: str | None = "MIT",
+    readme_text: str = "# Tool\n\nA local Python CLI utility.\n",
+    issues_payload: list[dict[str, object]] | None = None,
+    releases_payload: list[dict[str, object]] | None = None,
+    forks_payload: list[dict[str, object]] | None = None,
+    fail_issues: bool = False,
+    cancel_on_tree: bool = False,
+) -> httpx.MockTransport:
+    now = datetime(2026, 12, 10, tzinfo=UTC)
+    pyproject_b64 = base64.b64encode(
+        b'[project]\nname = "tool"\nrequires-python = ">=3.9"\n'
+        b'dependencies = ["requests==2.31.0"]\n'
+    ).decode("ascii")
+    readme_b64 = base64.b64encode(readme_text.encode("utf-8")).decode("ascii")
+    lic_b64 = base64.b64encode(b"MIT License").decode("ascii")
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == f"/repos/{full_name}":
+            return httpx.Response(
+                200,
+                json={
+                    "id": 1,
+                    "name": full_name.split("/")[1],
+                    "full_name": full_name,
+                    "owner": {"login": full_name.split("/")[0]},
+                    "html_url": f"https://github.com/{full_name}",
+                    "language": "Python",
+                    "default_branch": "main",
+                    "created_at": (now - timedelta(days=1500)).isoformat(),
+                    "updated_at": (now - timedelta(days=30)).isoformat(),
+                    "pushed_at": (now - timedelta(days=pushed_days_ago)).isoformat(),
+                    "open_issues_count": len(issues_payload or []),
+                    "license": (
+                        {"key": license_spdx.lower(), "name": license_spdx, "spdx_id": license_spdx}
+                        if license_spdx
+                        else None
+                    ),
+                },
+            )
+        if path == f"/repos/{full_name}/commits":
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "sha": "1234567abcdef",
+                        "commit": {
+                            "message": "chore: release",
+                            "author": {
+                                "name": "Dev",
+                                "date": (now - timedelta(days=pushed_days_ago)).isoformat(),
+                            },
+                        },
+                    }
+                ],
+            )
+        if path == f"/repos/{full_name}/releases":
+            return httpx.Response(200, json=releases_payload or [])
+        if path == f"/repos/{full_name}/issues":
+            if fail_issues:
+                return httpx.Response(503, json={"message": "unavailable"})
+            return httpx.Response(200, json=issues_payload or [])
+        if path == f"/repos/{full_name}/pulls":
+            return httpx.Response(200, json=[])
+        if path == f"/repos/{full_name}/forks":
+            return httpx.Response(200, json=forks_payload or [])
+        if path == f"/repos/{full_name}/readme":
+            return httpx.Response(
+                200,
+                json={
+                    "name": "README.md",
+                    "path": "README.md",
+                    "sha": "1111111",
+                    "size": len(readme_text),
+                    "type": "file",
+                    "encoding": "base64",
+                    "content": readme_b64,
+                },
+            )
+        if path == f"/repos/{full_name}/git/trees/main":
+            if cancel_on_tree:
+                raise asyncio.CancelledError
+            return httpx.Response(
+                200,
+                json={
+                    "sha": "deadbeef",
+                    "truncated": False,
+                    "tree": [
+                        {
+                            "path": "pyproject.toml",
+                            "mode": "100644",
+                            "type": "blob",
+                            "sha": "2222222",
+                            "size": 90,
+                        }
+                    ],
+                },
+            )
+        if path == f"/repos/{full_name}/contents/pyproject.toml":
+            return httpx.Response(
+                200,
+                json={
+                    "name": "pyproject.toml",
+                    "path": "pyproject.toml",
+                    "sha": "2222222",
+                    "size": 90,
+                    "type": "file",
+                    "encoding": "base64",
+                    "content": pyproject_b64,
+                },
+            )
+        if path == f"/repos/{full_name}/license":
+            if not license_spdx:
+                return httpx.Response(404)
+            return httpx.Response(
+                200,
+                json={
+                    "name": "LICENSE",
+                    "path": "LICENSE",
+                    "sha": "3333333",
+                    "size": 11,
+                    "encoding": "base64",
+                    "content": lic_b64,
+                    "license": {
+                        "key": license_spdx.lower(),
+                        "name": license_spdx,
+                        "spdx_id": license_spdx,
+                    },
+                },
+            )
+        return httpx.Response(404)
+
+    return httpx.MockTransport(handler)
+
+
+@pytest.mark.integration
+async def test_pipeline_dormant_with_surviving_demand_and_vulnerable_deps() -> None:
+    """Full end-to-end investigation of a dormant repo with demand and OSV advisories."""
+    now = datetime(2026, 12, 10, tzinfo=UTC)
+    issues = [
+        {
+            "id": i,
+            "number": i,
+            "title": "Python 3.12 compatibility fails",
+            "state": "open",
+            "html_url": f"https://github.com/org/tool/issues/{i}",
+            "user": {"id": 10 + i, "login": f"user{i}"},
+            "created_at": (now - timedelta(days=30)).isoformat(),
+            "updated_at": (now - timedelta(days=10)).isoformat(),
+        }
+        for i in range(1, 3)
+    ]
+
+    def osv_handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        if body["package"]["name"] == "requests":
+            return httpx.Response(
+                200,
+                json={"vulns": [{"id": "GHSA-req-1", "summary": "Proxy leak"}]},
+            )
+        return httpx.Response(200, json={})
+
+    def pypi_handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "info": {
+                    "name": "tool",
+                    "version": "1.0.0",
+                    "requires_python": ">=3.9",
+                    "project_urls": {"Source": "https://github.com/org/tool"},
+                },
+                "releases": {"1.0.0": [{"upload_time_iso_8601": "2024-01-01T00:00:00Z"}]},
+            },
+        )
+
+    events: list[AfterlifeProgressEvent] = []
+    req = InvestigationRequest(
+        mode=InvestigationMode.AFTERLIFE,
+        objective="Evaluate org/tool for revival",
+        target_repository="org/tool",
+    )
+    async with (
+        GitHubClient(http_transport=_make_gh_transport(issues_payload=issues)) as gh,
+        PyPIClient(http_transport=httpx.MockTransport(pypi_handler)) as pypi,
+        OSVClient(http_transport=httpx.MockTransport(osv_handler)) as osv,
+    ):
+        pipeline = AfterlifePipeline(gh, pypi_client=pypi, osv_client=osv)
+        detailed = await pipeline.run_detailed(req, on_progress=events.append)
+        shared = await pipeline.investigate(req)
+
+    assert len(events) >= 4
+    report = detailed.candidate_reports[0]
+    assert report.dormancy is not None
+    assert report.dormancy.status == MaintenanceStatus.POTENTIALLY_DORMANT
+    assert report.demand is not None
+    assert report.demand.status == DemandStatus.DEMONSTRATED
+    assert report.vulnerabilities is not None
+    assert report.vulnerabilities.security_risks
+    assert shared.status == InvestigationStatus.COMPLETED
+    assert shared.opportunity_score is None
+    assert shared.evidence
+
+
+@pytest.mark.integration
+async def test_pipeline_stable_successor_and_license_blocker_scenarios() -> None:
+    """Verifies stable project, maintained successor, and missing-license blocker."""
+    now = datetime(2026, 12, 10, tzinfo=UTC)
+    stable_releases = [
+        {
+            "id": i,
+            "tag_name": f"v1.{i}.0",
+            "created_at": (now - timedelta(days=800 - i * 30)).isoformat(),
+            "html_url": f"https://github.com/org/stable/releases/tag/v1.{i}.0",
+        }
+        for i in range(1, 4)
+    ]
+    req_stable = InvestigationRequest(
+        mode=InvestigationMode.AFTERLIFE,
+        objective="Check org/stable",
+        target_repository="org/stable",
+    )
+    async with GitHubClient(
+        http_transport=_make_gh_transport(
+            full_name="org/stable",
+            pushed_days_ago=600,
+            releases_payload=stable_releases,
+            readme_text="# Stable\n\nFeature-complete library.\n",
+        )
+    ) as gh:
+        out_stable = await AfterlifePipeline(gh).run_detailed(req_stable)
+    assert out_stable.candidate_reports[0].dormancy is not None
+    assert out_stable.candidate_reports[0].dormancy.status == MaintenanceStatus.STABLE_COMPLETE
+
+    # Maintained successor
+    forks = [
+        {
+            "id": 99,
+            "full_name": "neworg/tool",
+            "owner": {"login": "neworg"},
+            "html_url": "https://github.com/neworg/tool",
+            "created_at": (now - timedelta(days=200)).isoformat(),
+            "updated_at": (now - timedelta(days=5)).isoformat(),
+            "pushed_at": (now - timedelta(days=5)).isoformat(),
+            "default_branch": "main",
+        }
+    ]
+    req_succ = InvestigationRequest(
+        mode=InvestigationMode.AFTERLIFE,
+        objective="Check successor",
+        target_repository="org/tool",
+    )
+    async with GitHubClient(http_transport=_make_gh_transport(forks_payload=forks)) as gh:
+        shared_succ = await AfterlifePipeline(gh).investigate(req_succ)
+    assert shared_succ.alternatives
+    assert shared_succ.alternatives[0].name == "neworg/tool"
+
+    # License blocker
+    async with GitHubClient(http_transport=_make_gh_transport(license_spdx=None)) as gh:
+        shared_nolic = await AfterlifePipeline(gh).investigate(req_succ)
+    assert shared_nolic.feasibility is not None
+    assert shared_nolic.feasibility.status == FeasibilityStatus.INFEASIBLE
+    assert shared_nolic.verdict in {UnifiedVerdict.PASS, UnifiedVerdict.REIMAGINE}
+
+
+@pytest.mark.integration
+async def test_pipeline_partial_failure_budget_exhaustion_and_cancellation() -> None:
+    """Preserves partial findings on failure/budget exhaustion and propagates cancellation."""
+    req = InvestigationRequest(
+        mode=InvestigationMode.AFTERLIFE,
+        objective="Check resilience",
+        target_repository="org/tool",
+        budget=InvestigationBudget(max_requests=4),
+    )
+    async with GitHubClient(
+        GitHubConfig(max_retries=0, request_budget=4),
+        http_transport=_make_gh_transport(fail_issues=True),
+    ) as gh:
+        shared_partial = await AfterlifePipeline(gh).investigate(req)
+    assert shared_partial.status == InvestigationStatus.PARTIAL
+    assert shared_partial.errors
+
+    async with GitHubClient(
+        http_transport=_make_gh_transport(cancel_on_tree=True),
+    ) as gh:
+        with pytest.raises(asyncio.CancelledError):
+            await AfterlifePipeline(gh).investigate(req)

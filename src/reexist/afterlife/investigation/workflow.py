@@ -43,6 +43,7 @@ from reexist.intelligence.github import (
     GitHubClient,
     GitHubClientError,
     GitHubLicenseInfo,
+    GitHubNotFoundError,
     to_investigation_error,
 )
 from reexist.intelligence.osv import OSVClient
@@ -290,6 +291,9 @@ class AfterlifePipeline:
                 lic_info = await self._github.get_license(full_name)
             except asyncio.CancelledError:
                 raise
+            except GitHubNotFoundError:
+                lic_info = None
+                cand_unknowns.append("No LICENSE file detected via GitHub license endpoint.")
             except (GitHubClientError, ValidationError, ValueError) as exc:
                 cand_errors.append(
                     to_investigation_error(exc, component="afterlife.pipeline.license")
