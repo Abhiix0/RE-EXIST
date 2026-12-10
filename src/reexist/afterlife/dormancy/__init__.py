@@ -5,6 +5,7 @@ from reexist.afterlife.dormancy.analyzer import (
     extract_maintenance_signals,
     is_automated_commit,
 )
+from reexist.afterlife.dormancy.classifier import classify_dormancy
 from reexist.afterlife.dormancy.models import (
     DormancyAssessment,
     DormancyThresholds,
@@ -19,6 +20,7 @@ __all__ = [
     "ExplicitLifecycleSignal",
     "MaintenanceSignals",
     "ReasoningFactor",
+    "classify_dormancy",
     "detect_explicit_lifecycle_signal",
     "extract_maintenance_signals",
     "is_automated_commit",
