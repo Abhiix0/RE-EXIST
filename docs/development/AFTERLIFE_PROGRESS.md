@@ -46,8 +46,8 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A07 | A07.02 | COMPLETE | `ea94027` | Implemented read-only deps.dev v3 ecosystem provider (`reexist.intelligence.depsdev`) |
 | A07 | A07.03 | COMPLETE | `188011f` | Implemented dependency health & migration risk analyzer (`assess_dependency_health`) |
 | A07 | A07.04 | COMPLETE | `1006e94` | Implemented read-only OSV vulnerability provider (`reexist.intelligence.osv`) |
-| A07 | A07.05 | COMPLETE | pending | Implemented dependency vulnerability assessor (`assess_dependency_vulnerabilities`) |
-| A07 | A07.06 | PENDING | — | Evidence-backed license assessment (`afterlife.licensing`) |
+| A07 | A07.05 | COMPLETE | `6c29d95` | Implemented dependency vulnerability assessor (`assess_dependency_vulnerabilities`) |
+| A07 | A07.06 | COMPLETE | pending | Implemented evidence-backed license assessor (`assess_repository_license`) |
 | A08 | A08.01–A08.05 | PENDING | — | Recovery feasibility and modernization planning |
 | A09 | A09.01–A09.06 | PENDING | — | AFTERLIFE end-to-end investigation pipeline |
 | A10 | A10.01–A10.05 | PENDING | — | SQLite persistence and research caching |
@@ -57,4 +57,4 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A14 | A14.01–A14.03 | PENDING | — | Packaging and release readiness |
 
 ## Next Checkpoint
-`A02.01 — Discovery contracts`
+`A08.01 — Recovery feasibility contracts`
