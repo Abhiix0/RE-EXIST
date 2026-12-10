@@ -1,5 +1,6 @@
 """AFTERLIFE end-to-end investigation pipeline package."""
 
+from reexist.afterlife.investigation.adapter import to_shared_investigation_result
 from reexist.afterlife.investigation.budget import (
     BudgetSnapshot,
     ExecutionBudgetCoordinator,
@@ -22,4 +23,5 @@ __all__ = [
     "ExecutionBudgetCoordinator",
     "ProgressCallback",
     "aggregate_evidence",
+    "to_shared_investigation_result",
 ]
