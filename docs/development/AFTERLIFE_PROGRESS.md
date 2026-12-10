@@ -110,3 +110,13 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A15`). Commit has
 | A15.14 | See `docs(integration): finalize verified AFTERLIFE integration handoff` in Git history. |
 
 [Integration handoff](../integration/AFTERLIFE_A15_HANDOFF.md) · [Evaluation](../evaluation/AFTERLIFE_A15_EVALUATION.md)
+
+## A16 standalone finalization
+
+Branch: `feat/afterlife-finalization`, created from `main` at `38daca0`.
+No `develop` branch existed, so the verified merge commit is the integration
+baseline.
+
+| Checkpoint | Status | Verification and limitations |
+| --- | --- | --- |
+| A16.01 | COMPLETE | Verified 237 passed, 2 optional live skips, 0 warnings; Ruff lint and format, strict mypy and `uv build` passed. Strict JSON was parsed with Python's `json` module for discover, history list/show/evidence and export. [Baseline record](A16_STANDALONE_BASELINE.md). |
