@@ -17,8 +17,9 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A01R | A01R.01 | COMPLETE | — | Verified baseline (`101 passed, 1 skipped`, Ruff/mypy/build green) |
 | A01R | A01R.02 | COMPLETE | — | Live GitHub smoke test passed (`octocat/Hello-World`); no compatibility fixes needed |
 | A01R | A01R.03 | COMPLETE | `26ce2ee` | Documented provider feasibility, competitive overlap, and Python-first MVP boundaries |
-| A02 | A02.01 | COMPLETE | pending | Defined AFTERLIFE discovery contracts (`DiscoveryRequest`, `RepositoryFilter`, `DiscoveryCandidate`, `DiscoveryResult`) |
-| A02 | A02.02–A02.05 | PENDING | — | Search strategy builder, collection, prioritization, discovery service |
+| A02 | A02.01 | COMPLETE | `6eb7cc6` | Defined AFTERLIFE discovery contracts (`DiscoveryRequest`, `RepositoryFilter`, `DiscoveryCandidate`, `DiscoveryResult`) |
+| A02 | A02.02 | COMPLETE | pending | Implemented bounded search strategy builder (`build_search_strategies`, `sanitize_search_term`) |
+| A02 | A02.03–A02.05 | PENDING | — | Candidate collection, prioritization, discovery service |
 | A03 | A03.01–A03.05 | PENDING | — | Dormancy classification engine |
 | A04 | A04.01–A04.04 | PENDING | — | Historical archaeology |
 | A05 | A05.01–A05.05 | PENDING | — | Surviving demand intelligence & PyPI provider |

@@ -12,6 +12,10 @@ from reexist.afterlife.discovery.models import (
     SearchStrategy,
     SearchStrategyKind,
 )
+from reexist.afterlife.discovery.strategies import (
+    build_search_strategies,
+    sanitize_search_term,
+)
 
 __all__ = [
     "CandidateProvenance",
@@ -24,4 +28,6 @@ __all__ = [
     "RepositoryFilter",
     "SearchStrategy",
     "SearchStrategyKind",
+    "build_search_strategies",
+    "sanitize_search_term",
 ]
