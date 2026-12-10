@@ -6,6 +6,12 @@ from reexist.intelligence.github.config import (
     DEFAULT_GITHUB_API_VERSION,
     GitHubConfig,
 )
+from reexist.intelligence.github.discussions import (
+    GitHubDiscussion,
+    GitHubDiscussionComment,
+    GitHubDiscussionPage,
+    GitHubDiscussionsClient,
+)
 from reexist.intelligence.github.errors import (
     GitHubAuthenticationError,
     GitHubBudgetExhaustedError,
@@ -68,6 +74,10 @@ __all__ = [
     "GitHubCommit",
     "GitHubConfig",
     "GitHubContributor",
+    "GitHubDiscussion",
+    "GitHubDiscussionComment",
+    "GitHubDiscussionPage",
+    "GitHubDiscussionsClient",
     "GitHubFileContent",
     "GitHubFork",
     "GitHubIssue",
