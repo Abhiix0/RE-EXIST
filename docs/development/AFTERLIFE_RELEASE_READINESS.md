@@ -16,3 +16,4 @@ The AFTERLIFE foundation (`A01`–`A14`) is **independently usable, verified, an
 1. **Open-source license**: Intentionally unselected; awaiting joint approval (Apache-2.0 or MIT recommended).
 2. **Provisional shared contracts (`reexist.models`)**: Awaiting joint Phase P01 lock.
 3. **Shared integration**: Connecting `AfterlifeToolset` into `reexist.agent`, `reexist.scoring`, and `reexist.dossiers` (owned by Developer B).
+

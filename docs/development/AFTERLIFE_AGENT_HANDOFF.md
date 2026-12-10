@@ -26,3 +26,4 @@ Import from `reexist.afterlife`:
 1. Lock provisional `reexist.models` contracts (Phase P01).
 2. Calibrate `DormancyThresholds` against shared evaluation benchmarks.
 3. Connect `AfterlifeToolset` into `reexist.agent` and `reexist.scoring` for `EXPLORE` and `COMPARE` modes.
+

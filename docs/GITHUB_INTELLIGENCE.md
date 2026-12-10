@@ -102,3 +102,4 @@ Before starting Phase A02 (AFTERLIFE dormancy classification, technical archaeol
 1. Jointly review and lock `reexist.models` (Phase P01).
 2. Add PyPI, `deps.dev`, and OSV read-only adapters under `reexist.intelligence`.
 3. Build AFTERLIFE dormancy classification and archaeology analyzers on top of `GitHubClient` and `GitHubRepositorySnapshot`.
+

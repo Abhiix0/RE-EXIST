@@ -9,3 +9,4 @@ RE:EXIST stores investigation history, evidence records, user feedback, and boun
 - **Staleness transparency**: Expired cache entries are never returned by default and are explicitly flagged `is_stale=True` when `allow_stale=True` is requested.
 - **User control**: Users can inspect, export (JSON), and delete (`delete_investigation`, which cascades to evidence and feedback) any stored investigation.
 - **Schema migrations**: `SQLiteDatabase.initialize()` applies versioned migrations tracked in `schema_migrations` rather than overwriting existing databases.
+

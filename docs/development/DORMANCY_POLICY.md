@@ -16,3 +16,4 @@ Thresholds (`active_commit_days=90`, `low_activity_commit_days=365`, `dormant_co
 
 - Keyword detection for explicit lifecycle statements inspects repository descriptions, READMEs, and maintainer-authored issues; statements in external blogs or wikis require Phase A05/A13 web integration.
 - `maintainer_issue_responses_180d` uses issue author/updater attribution from sampled issues; deep comment-thread inspection is bounded by request budgets.
+

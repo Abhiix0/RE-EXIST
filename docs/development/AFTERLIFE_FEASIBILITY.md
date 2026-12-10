@@ -25,3 +25,4 @@
 
 - **Included**: Python open-source repositories on GitHub, Python manifests (`pyproject.toml`, `requirements.txt`, `setup.cfg`, `Pipfile`, lockfiles), Python `ast` static inspection, PyPI/deps.dev/OSV read-only adapters, local SQLite persistence, and Typer/Rich CLI.
 - **Deferred**: Non-Python AST/tree-sitter parsing, live code execution, automated PR/fork creation, cloud databases, and GUI dashboards.
+

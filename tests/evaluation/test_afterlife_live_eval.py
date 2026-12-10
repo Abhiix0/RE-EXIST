@@ -25,3 +25,4 @@ async def test_optional_live_afterlife_pipeline_evaluation() -> None:
     async with GitHubClient(GitHubConfig.from_env()) as gh:
         result = await AfterlifePipeline(gh).investigate(req)
     assert result.evidence
+

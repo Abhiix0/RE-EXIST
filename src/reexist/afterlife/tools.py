@@ -144,3 +144,4 @@ class AfterlifeToolset:
     ) -> InvestigationResult:
         """Execute a complete AFTERLIFE investigation returning a shared InvestigationResult."""
         return await self._pipeline.investigate(request)
+
