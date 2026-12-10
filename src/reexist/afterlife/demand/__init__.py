@@ -1,5 +1,6 @@
 """AFTERLIFE surviving demand intelligence package."""
 
+from reexist.afterlife.demand.community import analyze_community_demand
 from reexist.afterlife.demand.models import (
     DemandAssessment,
     DemandObservation,
@@ -12,4 +13,5 @@ __all__ = [
     "DemandObservation",
     "DemandSignalKind",
     "DemandStatus",
+    "analyze_community_demand",
 ]

@@ -1,0 +1,117 @@
+"""GitHub issue and pull request community demand analysis."""
+
+from __future__ import annotations
+
+import re
+
+from reexist.afterlife.demand.models import DemandObservation, DemandSignalKind
+from reexist.intelligence.github import GitHubIssue, GitHubPullRequest, issue_to_evidence
+from reexist.models import ClaimEpistemicStatus, EvidenceReliability
+
+_BOT_AUTHORS = ("[bot]", "dependabot", "renovate", "github-actions")
+
+_COMPATIBILITY_RE = re.compile(
+    r"\b(python\s*3\.\d+|compatibility|support\s+for|broken\s+on|fails\s+on|"
+    r"deprecated|upgrade\s+dependency|pydantic\s*v?2|windows\s+support)\b",
+    re.IGNORECASE,
+)
+_CONTINUED_USAGE_RE = re.compile(
+    r"\b(still\s+using|still\s+maintained|anyone\s+maintaining|is\s+this\s+alive|"
+    r"still\s+works|using\s+in\s+production|need\s+this)\b",
+    re.IGNORECASE,
+)
+_REPLACEMENT_RE = re.compile(
+    r"\b(maintained\s+fork|active\s+fork|alternative\s+to|replacement\s+for|"
+    r"successor)\b",
+    re.IGNORECASE,
+)
+_DECLINING_RE = re.compile(
+    r"\b(obsolete|superseded\s+by\s+stdlib|no\s+longer\s+needed|use\s+\S+\s+instead)\b",
+    re.IGNORECASE,
+)
+_FEATURE_RE = re.compile(
+    r"\b(feature\s+request|would\s+be\s+great|please\s+add|enhancement)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_bot(login: str | None) -> bool:
+    if not login:
+        return False
+    lower = login.lower()
+    return any(bot in lower for bot in _BOT_AUTHORS)
+
+
+def _classify_text(text: str) -> DemandSignalKind | None:
+    if _DECLINING_RE.search(text):
+        return DemandSignalKind.DECLINING_RELEVANCE
+    if _REPLACEMENT_RE.search(text):
+        return DemandSignalKind.REPLACEMENT_REQUEST
+    if _COMPATIBILITY_RE.search(text):
+        return DemandSignalKind.COMPATIBILITY_REQUEST
+    if _CONTINUED_USAGE_RE.search(text):
+        return DemandSignalKind.CONTINUED_USAGE
+    if _FEATURE_RE.search(text):
+        return DemandSignalKind.FEATURE_REQUEST
+    return None
+
+
+def analyze_community_demand(
+    *,
+    repository: str,
+    investigation_id: str,
+    issues: list[GitHubIssue] | None = None,
+    pull_requests: list[GitHubPullRequest] | None = None,
+) -> list[DemandObservation]:
+    """Extract non-bot community demand signals from bounded issues and pull requests."""
+    observations: list[DemandObservation] = []
+
+    for issue in issues or []:
+        author = issue.user.login if issue.user else None
+        if _is_bot(author):
+            continue
+        blob = f"{issue.title}\n{issue.body or ''}"
+        kind = _classify_text(blob)
+        if kind is None:
+            continue
+        ev = issue_to_evidence(
+            issue,
+            repository=repository,
+            investigation_id=investigation_id,
+        )
+        observations.append(
+            DemandObservation(
+                observation_id=f"gh-issue-dem-{issue.id}",
+                kind=kind,
+                summary=f"Issue #{issue.number}: {issue.title[:200]}",
+                epistemic_status=ClaimEpistemicStatus.VERIFIED_OBSERVATION,
+                reliability=EvidenceReliability.MODERATE,
+                source_url=issue.html_url,
+                author_login=author,
+                observed_at=issue.updated_at,
+                evidence_record=ev,
+            )
+        )
+
+    for pr in pull_requests or []:
+        author = pr.user.login if pr.user else None
+        if _is_bot(author):
+            continue
+        blob = f"{pr.title}\n{pr.body or ''}"
+        kind = _classify_text(blob)
+        if kind is None:
+            continue
+        observations.append(
+            DemandObservation(
+                observation_id=f"gh-pr-dem-{pr.id}",
+                kind=kind,
+                summary=f"PR #{pr.number}: {pr.title[:200]}",
+                epistemic_status=ClaimEpistemicStatus.VERIFIED_OBSERVATION,
+                reliability=EvidenceReliability.MODERATE,
+                source_url=pr.html_url,
+                author_login=author,
+                observed_at=pr.updated_at,
+            )
+        )
+
+    return observations
