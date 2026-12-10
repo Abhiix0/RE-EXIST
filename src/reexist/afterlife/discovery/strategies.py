@@ -34,17 +34,27 @@ def _topic_slug(text: str) -> str:
     return re.sub(r"[^a-z0-9-]+", "-", text.lower()).strip("-")
 
 
-def _or_terms(text: str, *, max_terms: int = 6) -> str:
+def _or_terms(text: str, *, max_terms: int = 6, max_chars: int = 120) -> str:
     """Join free-text tokens with OR so multi-word domains are not exact phrases.
 
     GitHub repository search treats space-separated terms as AND, so a phrase
     such as "cli devtools" matches almost nothing. OR keeps discovery recall
     bounded and interpretable without scraping or bypassing provider limits.
+    The term budget stays well below GitHub's query-length limit so filter
+    qualifiers are never truncated.
     """
     tokens = list(dict.fromkeys(token for token in text.split() if token))
     if len(tokens) <= 1:
         return text
-    return " OR ".join(tokens[:max_terms])
+    selected: list[str] = []
+    used = 0
+    for token in tokens[:max_terms]:
+        addition = len(token) + (4 if selected else 0)  # len(" OR ")
+        if selected and used + addition > max_chars:
+            break
+        selected.append(token)
+        used += addition
+    return " OR ".join(selected) if len(selected) > 1 else selected[0]
 
 
 def _stars_qualifier(min_stars: int | None, max_stars: int | None) -> str | None:

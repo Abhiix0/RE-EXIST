@@ -149,6 +149,23 @@ def test_archived_strategy_respects_explicit_exclusion() -> None:
 
 
 @pytest.mark.unit
+def test_query_length_stays_bounded_for_long_domains() -> None:
+    """Long free-text domains cannot create GitHub queries beyond the provider limit."""
+    domain = " ".join(f"domaintoken{index}alpha" for index in range(10))
+    req = DiscoveryRequest(
+        investigation_id="inv-long-domain",
+        objective="Find dormant projects in a verbose domain",
+        domain=domain,
+        reference_date=date(2026, 12, 10),
+        filters=RepositoryFilter(languages=["Python"], min_stars=10),
+    )
+    strategies = build_search_strategies(req)
+    assert strategies
+    assert all(len(strategy.query) <= 256 for strategy in strategies)
+    assert all("language:Python" in strategy.query for strategy in strategies)
+
+
+@pytest.mark.unit
 def test_explicit_intent_requires_targets() -> None:
     """Explicit intent without a repository target is rejected early."""
     with pytest.raises(ValueError, match="target repository"):
