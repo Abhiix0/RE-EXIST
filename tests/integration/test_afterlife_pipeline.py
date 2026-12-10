@@ -9,7 +9,11 @@ import httpx
 import pytest
 
 from reexist.afterlife.demand import DemandStatus
-from reexist.afterlife.investigation import AfterlifePipeline, AfterlifeProgressEvent
+from reexist.afterlife.investigation import (
+    AfterlifePipeline,
+    AfterlifeProgressEvent,
+    open_investigation_pipeline,
+)
 from reexist.intelligence.github import GitHubClient, GitHubConfig
 from reexist.intelligence.osv import OSVClient
 from reexist.intelligence.pypi import PyPIClient
@@ -315,3 +319,33 @@ async def test_pipeline_partial_failure_budget_exhaustion_and_cancellation() -> 
     ) as gh:
         with pytest.raises(asyncio.CancelledError):
             await AfterlifePipeline(gh).investigate(req)
+
+
+@pytest.mark.integration
+async def test_composed_pipeline_preserves_discovery_evidence_when_retry_uses_final_slot() -> None:
+    requests: list[str] = []
+    delegate = _make_gh_transport()
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.path)
+        if len(requests) == 1:
+            return httpx.Response(429, headers={"Retry-After": "0"})
+        return await delegate.handle_async_request(request)
+
+    request = InvestigationRequest(
+        mode=InvestigationMode.AFTERLIFE,
+        objective="Check partial evidence",
+        target_repository="org/tool",
+        budget=InvestigationBudget(max_requests=2),
+    )
+    async with open_investigation_pipeline(
+        request,
+        github=GitHubConfig(max_retries=1),
+        transport_factory=lambda provider: httpx.MockTransport(handler),
+    ) as pipeline:
+        result = await pipeline.investigate(request)
+
+    assert requests == ["/repos/org/tool", "/repos/org/tool"]
+    assert result.status == InvestigationStatus.PARTIAL
+    assert result.partial_info.budget_exhausted
+    assert result.evidence
