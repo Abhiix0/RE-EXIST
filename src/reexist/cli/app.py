@@ -9,6 +9,7 @@ import os
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from unicodedata import category
 
 from reexist import __version__
 from reexist.afterlife.discovery import RepositoryDiscoveryService
@@ -121,11 +122,19 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def terminal_text(text: str) -> str:
+    """Escape control and formatting characters for human-readable terminal output."""
+    return "".join(
+        f"\\u{ord(char):04x}" if category(char) in {"Cc", "Cf", "Zl", "Zp"} else char
+        for char in text
+    )
+
+
 def _print_error(message: str, *, json_output: bool) -> None:
     if json_output:
         print(json.dumps({"error": message}), file=sys.stderr)
     else:
-        print(f"Error: {message}", file=sys.stderr)
+        print(f"Error: {terminal_text(message)}", file=sys.stderr)
 
 
 def run_cli(

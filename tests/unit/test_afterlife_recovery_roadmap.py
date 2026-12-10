@@ -6,7 +6,9 @@ from reexist.afterlife.archaeology import (
     ParsedManifest,
     PythonFileAnalysis,
     TechnicalArchaeologyAssessment,
-    TestAndCIAssessment,
+)
+from reexist.afterlife.archaeology import (
+    TestAndCIAssessment as RepositoryTestAndCIAssessment,
 )
 from reexist.afterlife.recovery import ModernizationCategory, build_modernization_roadmap
 
@@ -25,7 +27,7 @@ def test_build_modernization_roadmap_generates_prioritized_tasks() -> None:
                 obsolete_constructs=["Uses removed/deprecated stdlib 'imp' module."],
             )
         ],
-        testing_ci=TestAndCIAssessment(
+        testing_ci=RepositoryTestAndCIAssessment(
             tests_presence="absent_in_scope",
             ci_presence="absent_in_scope",
         ),

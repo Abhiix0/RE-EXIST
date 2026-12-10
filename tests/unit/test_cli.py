@@ -29,6 +29,34 @@ def test_cli_help_and_version_work_without_credentials(
     assert __version__ in capsys.readouterr().out
 
 
+def test_terminal_history_escapes_controls_without_altering_json(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from tests.fixtures import make_completed_result, make_request
+
+    from reexist.memory import InvestigationRepository, SQLiteDatabase
+
+    path = tmp_path / "terminal.sqlite3"
+    db = SQLiteDatabase(path)
+    db.initialize()
+    request = make_request()
+    result = make_completed_result(request_id=request.request_id)
+    claim = "Observed\x1b[2J\u202e title"
+    result.evidence[0].claim = claim
+    try:
+        InvestigationRepository(db).save_result(request, result)
+    finally:
+        db.close()
+
+    args = ["--db-path", str(path), "history", "evidence", result.investigation_id]
+    assert run_cli(args) == 0
+    rendered = capsys.readouterr().out
+    assert "\x1b" not in rendered and "\u202e" not in rendered
+    assert "\\u001b" in rendered and "\\u202e" in rendered
+    assert run_cli([*args, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)[0]["claim"] == claim
+
+
 @pytest.mark.integration
 def test_cli_investigate_discover_and_history_lifecycle(
     tmp_path: Path,

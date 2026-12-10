@@ -8,29 +8,50 @@ import httpx
 
 from reexist.afterlife.demand import WebResearchDemandProvider
 from reexist.afterlife.investigation.workflow import AfterlifePipeline
-from reexist.intelligence.depsdev import DepsDevBudgetExhaustedError, DepsDevClient, DepsDevConfig
+from reexist.intelligence.depsdev import (
+    DepsDevBudgetExhaustedError,
+    DepsDevClient,
+    DepsDevClientError,
+    DepsDevConfig,
+)
 from reexist.intelligence.github import (
     GitHubBudgetExhaustedError,
     GitHubClient,
     GitHubConfig,
+    GitHubResponseError,
     GitHubTimeoutError,
     GitHubTransport,
 )
 from reexist.intelligence.osv import OSVBudgetExhaustedError, OSVClient, OSVClientError, OSVConfig
-from reexist.intelligence.pypi import PyPIBudgetExhaustedError, PyPIClient, PyPIConfig
+from reexist.intelligence.pypi import (
+    PyPIBudgetExhaustedError,
+    PyPIClient,
+    PyPIClientError,
+    PyPIConfig,
+)
 from reexist.memory import ProviderCache
 from reexist.models import InvestigationRequest
 from reexist.tools.budget import RequestBudgetExhaustedError, RequestBudgetTracker
 
 
-class _DeadlineStream(httpx.AsyncByteStream):
-    def __init__(self, stream: httpx.AsyncByteStream, deadline: float, request: httpx.Request):
+class _BoundedResponseStream(httpx.AsyncByteStream):
+    def __init__(
+        self,
+        stream: httpx.AsyncByteStream,
+        deadline: float,
+        request: httpx.Request,
+        max_bytes: int,
+        oversized_error: Callable[[str], Exception],
+    ) -> None:
         self._stream = stream
         self._deadline = deadline
         self._request = request
+        self._max_bytes = max_bytes
+        self._oversized_error = oversized_error
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
         iterator = aiter(self._stream)
+        received = 0
         while True:
             try:
                 async with asyncio.timeout_at(self._deadline):
@@ -41,6 +62,9 @@ class _DeadlineStream(httpx.AsyncByteStream):
                 raise httpx.ReadTimeout(
                     "Investigation deadline exceeded.", request=self._request
                 ) from exc
+            received += len(chunk)
+            if received > self._max_bytes:
+                raise self._oversized_error("Provider response exceeded the configured byte limit.")
             yield chunk
 
     async def aclose(self) -> None:
@@ -56,11 +80,22 @@ class _InvestigationTransport(httpx.AsyncBaseTransport):
         tracker: RequestBudgetTracker,
         provider: str,
         deadline: float,
+        max_response_bytes: int = 2_000_000,
     ) -> None:
         self._delegate = delegate
         self._tracker = tracker
         self._provider = provider
         self._deadline = deadline
+        self._max_response_bytes = max_response_bytes
+
+    def _response_error(self, message: str) -> Exception:
+        if self._provider == "github":
+            return GitHubResponseError(message)
+        if self._provider == "pypi":
+            return PyPIClientError(message)
+        if self._provider == "osv":
+            return OSVClientError(message)
+        return DepsDevClientError(message)
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         if asyncio.get_running_loop().time() >= self._deadline:
@@ -78,11 +113,25 @@ class _InvestigationTransport(httpx.AsyncBaseTransport):
             raise DepsDevBudgetExhaustedError(str(exc)) from exc
         try:
             async with asyncio.timeout_at(self._deadline):
+                # Streaming limits apply to the full representation delivered to the parser.
+                request.headers["Accept-Encoding"] = "identity"
                 response = await self._delegate.handle_async_request(request)
         except TimeoutError as exc:
             raise httpx.ReadTimeout("Investigation deadline exceeded.", request=request) from exc
+        encoding = response.headers.get("Content-Encoding", "identity").lower().strip()
+        if encoding not in {"", "identity"}:
+            await response.aclose()
+            raise self._response_error("Unexpected compressed provider response.")
+        size = response.headers.get("Content-Length", "")
+        advertised = int(size) if size.isascii() and size.isdecimal() and len(size) <= 12 else 0
+        received = len(response.content) if response.is_stream_consumed else 0
+        if max(advertised, received) > self._max_response_bytes:
+            await response.aclose()
+            raise self._response_error("Provider response exceeded the configured byte limit.")
         assert isinstance(response.stream, httpx.AsyncByteStream)
-        response.stream = _DeadlineStream(response.stream, self._deadline, request)
+        response.stream = _BoundedResponseStream(
+            response.stream, self._deadline, request, self._max_response_bytes, self._response_error
+        )
         return response
 
     async def aclose(self) -> None:
@@ -116,13 +165,14 @@ async def open_investigation_pipeline(
     tracker = RequestBudgetTracker.from_investigation_budget(request.budget)
     deadline = asyncio.get_running_loop().time() + request.budget.max_duration_seconds
 
-    def transport(provider: str) -> httpx.AsyncBaseTransport:
+    def transport(provider: str, max_response_bytes: int) -> httpx.AsyncBaseTransport:
         delegate = transport_factory(provider) if transport_factory is not None else None
         return _InvestigationTransport(
             delegate if delegate is not None else httpx.AsyncHTTPTransport(),
             tracker,
             provider,
             deadline,
+            max_response_bytes,
         )
 
     async def sleep(delay: float) -> None:
@@ -143,7 +193,9 @@ async def open_investigation_pipeline(
 
     async with AsyncExitStack() as stack:
         github_transport = GitHubTransport(
-            github_config, http_transport=transport("github"), sleep_fn=github_sleep
+            github_config,
+            http_transport=transport("github", github_config.max_response_bytes),
+            sleep_fn=github_sleep,
         )
         stack.push_async_callback(github_transport.aclose)
         await github_transport.__aenter__()
@@ -154,19 +206,23 @@ async def open_investigation_pipeline(
 
         pypi_client = None
         if pypi is not None:
-            pypi_client = PyPIClient(pypi, http_transport=transport("pypi"))
+            pypi_client = PyPIClient(
+                pypi, http_transport=transport("pypi", pypi.max_response_bytes)
+            )
             stack.push_async_callback(pypi_client.aclose)
             await pypi_client.__aenter__()
         osv_client = None
         if osv is not None:
-            osv_client = OSVClient(osv, http_transport=transport("osv"), sleep_fn=osv_sleep)
+            osv_client = OSVClient(
+                osv, http_transport=transport("osv", osv.max_response_bytes), sleep_fn=osv_sleep
+            )
             stack.push_async_callback(osv_client.aclose)
             await osv_client.__aenter__()
         depsdev_client = None
         if depsdev is not None:
             depsdev_client = DepsDevClient(
                 depsdev,
-                http_transport=transport("depsdev"),
+                http_transport=transport("depsdev", depsdev.max_response_bytes),
                 cache=cache,
                 cache_ttl_seconds=cache_ttl_seconds,
             )

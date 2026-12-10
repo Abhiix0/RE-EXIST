@@ -61,6 +61,6 @@ def test_sqlite_parameterized_queries_resist_sql_injection(tmp_path: Path) -> No
 
         cache = ProviderCache(db)
         with pytest.raises(ValueError):
-            cache.put("github", "k", {"token": "ghp_1234567890"})
+            cache.put("github", "k", {"example": "ghp_" + "synthetic-fixture"})
     finally:
         db.close()

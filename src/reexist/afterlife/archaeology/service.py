@@ -154,12 +154,13 @@ class TechnicalArchaeologyService:
                 unknowns.append(f"Could not inspect '{path}'.")
                 continue
 
-            if file_obj.size > cfg.max_total_bytes - inspected_bytes:
+            actual_size = max(file_obj.size, len((file_obj.decoded_text or "").encode("utf-8")))
+            if actual_size > cfg.max_total_bytes - inspected_bytes:
                 unknowns.append("Byte budget exhausted during static file inspection.")
                 budget_limited = True
                 break
             inspected_count += 1
-            inspected_bytes += file_obj.size
+            inspected_bytes += actual_size
 
             if (
                 file_obj.is_binary

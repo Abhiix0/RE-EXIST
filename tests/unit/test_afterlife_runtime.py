@@ -8,7 +8,11 @@ import pytest
 from reexist.afterlife.investigation import open_investigation_pipeline
 from reexist.afterlife.investigation.runtime import _InvestigationTransport
 from reexist.intelligence.depsdev import DepsDevConfig
-from reexist.intelligence.github import GitHubBudgetExhaustedError, GitHubConfig
+from reexist.intelligence.github import (
+    GitHubBudgetExhaustedError,
+    GitHubConfig,
+    GitHubResponseError,
+)
 from reexist.intelligence.osv import OSVBudgetExhaustedError, OSVConfig
 from reexist.intelligence.pypi import PyPIConfig
 from reexist.models import InvestigationBudget, InvestigationMode, InvestigationRequest
@@ -132,3 +136,38 @@ async def test_runtime_deadline_interrupts_github_backoff() -> None:
     assert calls == 1
     assert output.partial_info.is_partial
     assert any(error.code == "GITHUB_TIMEOUT" for error in output.errors)
+
+
+async def test_runtime_bounds_streaming_responses_before_buffering() -> None:
+    tracker = RequestBudgetTracker(max_requests=3)
+    received: list[int] = []
+    closed: list[bool] = []
+
+    class StreamingResponse(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            for index in range(3):
+                received.append(index)
+                yield b"x" * 600
+
+        async def aclose(self) -> None:
+            closed.append(True)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.headers["accept-encoding"] == "identity"
+        return httpx.Response(200, stream=StreamingResponse())
+
+    async with httpx.AsyncClient(
+        transport=_InvestigationTransport(
+            httpx.MockTransport(handler),
+            tracker,
+            "github",
+            asyncio.get_running_loop().time() + 10,
+            max_response_bytes=1024,
+        )
+    ) as client:
+        with pytest.raises(GitHubResponseError, match="byte limit"):
+            await client.get("https://api.github.com/repos/org/tool")
+
+    assert tracker.requests_used == 1
+    assert received == [0, 1]
+    assert closed == [True]

@@ -6,7 +6,9 @@ from reexist.afterlife.archaeology import (
     ParsedManifest,
     RepositoryStructure,
     TechnicalArchaeologyAssessment,
-    TestAndCIAssessment,
+)
+from reexist.afterlife.archaeology import (
+    TestAndCIAssessment as RepositoryTestAndCIAssessment,
 )
 from reexist.afterlife.demand import DemandAssessment, DemandStatus
 from reexist.afterlife.dormancy import DormancyAssessment, MaintenanceSignals
@@ -34,7 +36,9 @@ def test_assess_recovery_synthesizes_findings_and_adapts_to_shared_contract() ->
         commit_sha="1234567",
         structure=RepositoryStructure(layout_style="src_layout", total_files_in_tree=5),
         manifests=[ParsedManifest(file_path="pyproject.toml", format="pyproject.toml")],
-        testing_ci=TestAndCIAssessment(tests_presence="present", ci_presence="absent_in_scope"),
+        testing_ci=RepositoryTestAndCIAssessment(
+            tests_presence="present", ci_presence="absent_in_scope"
+        ),
     )
     lic = LicenseAssessment(
         repository="org/tool",

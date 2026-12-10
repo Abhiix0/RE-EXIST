@@ -8,6 +8,7 @@ from collections.abc import Callable
 from datetime import datetime
 from types import TracebackType
 from typing import Any, Literal, TypeVar
+from urllib.parse import quote
 
 import httpx
 from pydantic import BaseModel
@@ -470,7 +471,7 @@ class GitHubClient:
         cleaned_ref = validate_git_ref(ref)
         params: dict[str, str | int] = {"recursive": 1} if recursive else {}
         payload = await self._transport.get_json(
-            f"/repos/{owner}/{repo}/git/trees/{cleaned_ref}",
+            f"/repos/{owner}/{repo}/git/trees/{quote(cleaned_ref, safe='')}",
             params=params,
         )
         if not isinstance(payload, dict):
@@ -489,7 +490,7 @@ class GitHubClient:
         clean_path = validate_repo_path(path)
         params: dict[str, str | int] = {"ref": ref.strip()} if ref and ref.strip() else {}
         payload = await self._transport.get_json(
-            f"/repos/{owner}/{repo}/contents/{clean_path}",
+            f"/repos/{owner}/{repo}/contents/{quote(clean_path, safe='/')}",
             params=params,
         )
         if isinstance(payload, list):

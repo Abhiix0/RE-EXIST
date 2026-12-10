@@ -20,7 +20,7 @@ from reexist.afterlife.investigation import (
     AfterlifeProgressEvent,
     open_investigation_pipeline,
 )
-from reexist.cli.app import DiscoveryFactory, PipelineFactory
+from reexist.cli.app import DiscoveryFactory, PipelineFactory, terminal_text
 from reexist.intelligence.depsdev import DepsDevConfig
 from reexist.intelligence.github import GitHubConfig
 from reexist.intelligence.osv import OSVConfig
@@ -61,7 +61,7 @@ async def run_investigate_command(
 
     def on_progress(event: AfterlifeProgressEvent) -> None:
         if not args.json_output:
-            print(f"[{event.stage}] {event.message}", file=sys.stderr)
+            print(terminal_text(f"[{event.stage}] {event.message}"), file=sys.stderr)
 
     disabled = getattr(args, "disable_provider", ())
     with ExitStack() as resources:
@@ -97,17 +97,17 @@ async def run_investigate_command(
     if args.json_output:
         print(result.model_dump_json(indent=2))
     else:
-        print(f"Investigation ID: {result.investigation_id}")
+        print(terminal_text(f"Investigation ID: {result.investigation_id}"))
         print(f"Status:           {result.status.value}")
         print(f"Verdict:          {result.verdict.value if result.verdict else 'none'}")
-        print(f"Summary:          {result.summary}")
+        print(terminal_text(f"Summary:          {result.summary}"))
         print(f"Evidence count:   {len(result.evidence)}")
         if result.unknowns:
             print(f"Open unknowns:    {len(result.unknowns)}")
         if result.errors:
             print(f"Errors:           {len(result.errors)}")
             for error in result.errors:
-                print(f"  {error.component}: {error.code}")
+                print(terminal_text(f"  {error.component}: {error.code}"))
 
     return 1 if result.status == InvestigationStatus.FAILED else 0
 
@@ -142,12 +142,15 @@ async def run_discover_command(
         for cand in result.candidates:
             repo = cand.repository
             print(
-                f"- {repo.full_name} "
-                f"[lang={repo.language or 'unknown'}, priority={cand.priority_score}] "
-                f"{repo.html_url}"
+                terminal_text(
+                    f"- {repo.full_name} "
+                    f"[lang={repo.language or 'unknown'}, priority={cand.priority_score}] "
+                    f"{repo.html_url}"
+                )
             )
         if result.partial_info.is_partial:
-            print(f"Partial discovery: {result.partial_info.reason or 'bounded/incomplete'}")
+            reason = result.partial_info.reason or "bounded/incomplete"
+            print(terminal_text(f"Partial discovery: {reason}"))
 
     return 1 if (not result.candidates and result.errors) else 0
 
@@ -167,23 +170,28 @@ def run_history_command(args: argparse.Namespace, *, db: SQLiteDatabase) -> int:
         else:
             for r in rows:
                 print(
-                    f"{r.investigation_id} | {r.mode.value} | {r.status.value} | "
-                    f"{r.target_repository or '-'} | {r.objective[:50]}"
+                    terminal_text(
+                        f"{r.investigation_id} | {r.mode.value} | {r.status.value} | "
+                        f"{r.target_repository or '-'} | {r.objective[:50]}"
+                    )
                 )
         return 0
 
     if sub == "show":
         res = inv_repo.get_result(args.investigation_id)
         if res is None:
-            print(f"Investigation '{args.investigation_id}' not found.", file=sys.stderr)
+            print(
+                terminal_text(f"Investigation '{args.investigation_id}' not found."),
+                file=sys.stderr,
+            )
             return 1
         if args.json_output:
             print(res.model_dump_json(indent=2))
         else:
-            print(f"ID:      {res.investigation_id}")
+            print(terminal_text(f"ID:      {res.investigation_id}"))
             print(f"Status:  {res.status.value}")
             print(f"Verdict: {res.verdict.value if res.verdict else 'none'}")
-            print(f"Summary: {res.summary}")
+            print(terminal_text(f"Summary: {res.summary}"))
         return 0
 
     if sub == "evidence":
@@ -195,20 +203,26 @@ def run_history_command(args: argparse.Namespace, *, db: SQLiteDatabase) -> int:
         else:
             for rec in records:
                 print(
-                    f"[{rec.evidence_id}] ({rec.source_type.value}) {rec.claim} -> {rec.source_url}"
+                    terminal_text(
+                        f"[{rec.evidence_id}] ({rec.source_type.value}) "
+                        f"{rec.claim} -> {rec.source_url}"
+                    )
                 )
         return 0
 
     if sub == "export":
         res = inv_repo.get_result(args.investigation_id)
         if res is None:
-            print(f"Investigation '{args.investigation_id}' not found.", file=sys.stderr)
+            print(
+                terminal_text(f"Investigation '{args.investigation_id}' not found."),
+                file=sys.stderr,
+            )
             return 1
         payload = res.model_dump_json(indent=2)
         if args.output is not None:
             out_path: Path = args.output
             out_path.write_text(payload, encoding="utf-8")
-            print(f"Exported to {out_path}")
+            print(terminal_text(f"Exported to {out_path}"))
         else:
             print(payload)
         return 0
@@ -216,9 +230,12 @@ def run_history_command(args: argparse.Namespace, *, db: SQLiteDatabase) -> int:
     if sub == "delete":
         deleted = inv_repo.delete_investigation(args.investigation_id)
         if not deleted:
-            print(f"Investigation '{args.investigation_id}' not found.", file=sys.stderr)
+            print(
+                terminal_text(f"Investigation '{args.investigation_id}' not found."),
+                file=sys.stderr,
+            )
             return 1
-        print(f"Deleted investigation {args.investigation_id}.")
+        print(terminal_text(f"Deleted investigation {args.investigation_id}."))
         return 0
 
     return 2
