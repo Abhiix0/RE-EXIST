@@ -43,6 +43,7 @@ class RepositoryDiscoveryService:
 
         return DiscoveryResult(
             investigation_id=request.investigation_id,
+            intent=request.intent,
             candidates=accepted,
             rejected_candidates=rejected,
             diagnostics=updated_diag,
