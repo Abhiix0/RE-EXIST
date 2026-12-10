@@ -6,4 +6,3 @@ for web research, repository inspection, and evidence retrieval.
 Owner: Shared.
 Status: Foundation stub (implementation scheduled in Phase P02).
 """
-

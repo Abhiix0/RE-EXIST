@@ -6,4 +6,3 @@ analysis without executing untrusted external repository code.
 Owner: Abhi.
 Status: Foundation stub (implementation scheduled in Phase P02).
 """
-

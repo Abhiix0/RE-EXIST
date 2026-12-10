@@ -32,9 +32,10 @@ InvestigationResult ──► Dossiers (reexist.dossiers) & SQLite Memory (reexi
 
 ## Implemented vs. Planned Components
 
-### Implemented in Phase 00
+### Implemented
 
 - `src/reexist/models/`: Provisional Pydantic v2 contracts (`InvestigationRequest`, `InvestigationBudget`, `EvidenceRecord`, `EvidenceReference`, `FeasibilityAssessment`, `AlternativeSolution`, `Risk`, `InvestigationError`, `PartialResultInfo`, `InvestigationResult`, and supporting enums).
+- `src/reexist/intelligence/github/`: Asynchronous, read-only GitHub REST API (`2022-11-28`) intelligence client (`GitHubConfig`, `GitHubTransport`, `GitHubClient`, typed GitHub models, and provenance/partial-result integration). See [GITHUB_INTELLIGENCE.md](GITHUB_INTELLIGENCE.md).
 - `src/reexist/cli/`: Minimal `reexist` executable entrypoint.
 - Tooling & CI: `pyproject.toml`, `uv.lock`, Ruff, strict mypy, pytest, and GitHub Actions.
 
@@ -43,8 +44,8 @@ InvestigationResult ──► Dossiers (reexist.dossiers) & SQLite Memory (reexi
 Proposed runtime dependencies (documented in `pyproject.toml`, not yet installed):
 
 - **Agent orchestration**: `pydantic-ai` with local Ollama or Groq inference.
-- **HTTP & Web extraction**: `httpx`, `trafilatura`.
-- **Repository & Ecosystem intelligence**: GitHub REST/GraphQL, PyPI, deps.dev, OSV, Python `ast`, `tree-sitter`.
+- **Web extraction**: `trafilatura`.
+- **Additional Ecosystem intelligence**: PyPI, deps.dev, OSV, Python `ast`, `tree-sitter`.
 - **Persistence**: Local SQLite (`sqlite3`).
 - **CLI & Rendering**: `typer`, `rich`.
 

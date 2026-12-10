@@ -42,4 +42,3 @@ def test_cli_entrypoint_executes_without_credentials(
 
     assert exit_code == 0
     assert __version__ in captured.out
-
