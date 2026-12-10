@@ -12,6 +12,7 @@ from reexist.afterlife.investigation.models import (
     AfterlifeInvestigationOutput,
     AfterlifeInvestigationService,
     AfterlifeProgressEvent,
+    AfterlifeProviderStatus,
     ProgressCallback,
 )
 from reexist.afterlife.investigation.runtime import open_investigation_pipeline
@@ -24,6 +25,7 @@ __all__ = [
     "AfterlifeInvestigationService",
     "AfterlifePipeline",
     "AfterlifeProgressEvent",
+    "AfterlifeProviderStatus",
     "BudgetSnapshot",
     "ExecutionBudgetCoordinator",
     "ProgressCallback",

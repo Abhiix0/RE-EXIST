@@ -16,6 +16,7 @@ from reexist.afterlife.investigation import (
     AfterlifeInvestigationCancelled,
     AfterlifePipeline,
     AfterlifeProgressEvent,
+    AfterlifeProviderStatus,
     open_investigation_pipeline,
 )
 from reexist.cli import commands
@@ -649,6 +650,12 @@ async def test_composed_vulnerability_results_keep_exact_pins_and_ranges_distinc
         VulnerabilityExposureStatus.CONFIRMED_AFFECTED,
         VulnerabilityExposureStatus.POTENTIALLY_AFFECTED_UNRESOLVED,
     ]
+    assert output.candidate_reports[0].provider_status == {
+        "github": AfterlifeProviderStatus.QUERIED,
+        "pypi": AfterlifeProviderStatus.DISABLED,
+        "osv": AfterlifeProviderStatus.QUERIED,
+        "depsdev": AfterlifeProviderStatus.DISABLED,
+    }
     recovery = output.candidate_reports[0].recovery
     assert recovery is not None
     roadmap_refs = [ref for task in recovery.modernization_tasks for ref in task.evidence_refs]

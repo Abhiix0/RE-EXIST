@@ -23,8 +23,29 @@ class BudgetSnapshot(ReexistBaseModel):
     max_duration_seconds: int = Field(ge=1)
     files_inspected: int = Field(ge=0)
     bytes_inspected: int = Field(ge=0)
+    response_bytes: int = Field(default=0, ge=0)
     exhausted: bool = Field(default=False)
     exhaustion_reason: str | None = Field(default=None)
+
+
+class ResponseByteBudget:
+    """Bound the response bytes accepted by one investigation event loop."""
+
+    def __init__(self, max_bytes: int) -> None:
+        if max_bytes < 1:
+            raise ValueError("Investigation response byte limit must be positive.")
+        self.max_bytes = max_bytes
+        self.used = 0
+        self.exhausted = False
+
+    def accept(self, size: int) -> bool:
+        """Reserve response bytes without an asynchronous yield."""
+        if self.exhausted or self.used + size > self.max_bytes:
+            self.exhausted = True
+            return False
+        self.used += size
+        self.exhausted = self.used >= self.max_bytes
+        return True
 
 
 class ExecutionBudgetCoordinator:
@@ -38,6 +59,7 @@ class ExecutionBudgetCoordinator:
         max_files: int = 50,
         max_bytes: int = 1_000_000,
         request_tracker: RequestBudgetTracker | None = None,
+        response_budget: ResponseByteBudget | None = None,
     ) -> None:
         self.budget = budget
         self._clock_fn = clock_fn
@@ -45,6 +67,7 @@ class ExecutionBudgetCoordinator:
         self._lock = asyncio.Lock()
         self._requests_used = 0
         self._request_tracker = request_tracker
+        self._response_budget = response_budget
         self._candidates_investigated = 0
         self._candidate_limit_hit = False
         self._files_inspected = 0
@@ -88,6 +111,8 @@ class ExecutionBudgetCoordinator:
         """Return a human-readable exhaustion reason if any limit is reached, else None."""
         if self.remaining_requests == 0:
             return f"Request budget exhausted ({self.budget.max_requests})."
+        if self._response_budget is not None and self._response_budget.exhausted:
+            return f"Response byte budget exhausted ({self._response_budget.max_bytes})."
         if self._candidate_limit_hit:
             return f"Candidate budget exhausted ({self.budget.max_candidates})."
         if self.elapsed_seconds >= self.budget.max_duration_seconds:
@@ -107,6 +132,8 @@ class ExecutionBudgetCoordinator:
                 self._candidate_limit_hit = True
                 return False
             if self.remaining_requests == 0:
+                return False
+            if self._response_budget is not None and self._response_budget.exhausted:
                 return False
             self._candidates_investigated += 1
             return True
@@ -136,6 +163,7 @@ class ExecutionBudgetCoordinator:
             max_duration_seconds=self.budget.max_duration_seconds,
             files_inspected=self._files_inspected,
             bytes_inspected=self._bytes_inspected,
+            response_bytes=self._response_budget.used if self._response_budget is not None else 0,
             exhausted=reason is not None,
             exhaustion_reason=reason,
         )

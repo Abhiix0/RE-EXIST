@@ -7,6 +7,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 import httpx
 
 from reexist.afterlife.demand import WebResearchDemandProvider
+from reexist.afterlife.investigation.budget import ResponseByteBudget
 from reexist.afterlife.investigation.workflow import AfterlifePipeline
 from reexist.intelligence.depsdev import (
     DepsDevBudgetExhaustedError,
@@ -42,12 +43,14 @@ class _BoundedResponseStream(httpx.AsyncByteStream):
         request: httpx.Request,
         max_bytes: int,
         oversized_error: Callable[[str], Exception],
+        response_budget: ResponseByteBudget | None,
     ) -> None:
         self._stream = stream
         self._deadline = deadline
         self._request = request
         self._max_bytes = max_bytes
         self._oversized_error = oversized_error
+        self._response_budget = response_budget
 
     async def __aiter__(self) -> AsyncIterator[bytes]:
         iterator = aiter(self._stream)
@@ -63,6 +66,8 @@ class _BoundedResponseStream(httpx.AsyncByteStream):
                     "Investigation deadline exceeded.", request=self._request
                 ) from exc
             received += len(chunk)
+            if self._response_budget is not None and not self._response_budget.accept(len(chunk)):
+                raise self._oversized_error("Investigation response byte budget exhausted.")
             if received > self._max_bytes:
                 raise self._oversized_error("Provider response exceeded the configured byte limit.")
             yield chunk
@@ -81,12 +86,14 @@ class _InvestigationTransport(httpx.AsyncBaseTransport):
         provider: str,
         deadline: float,
         max_response_bytes: int = 2_000_000,
+        response_budget: ResponseByteBudget | None = None,
     ) -> None:
         self._delegate = delegate
         self._tracker = tracker
         self._provider = provider
         self._deadline = deadline
         self._max_response_bytes = max_response_bytes
+        self._response_budget = response_budget
 
     def _response_error(self, message: str) -> Exception:
         if self._provider == "github":
@@ -100,6 +107,8 @@ class _InvestigationTransport(httpx.AsyncBaseTransport):
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         if asyncio.get_running_loop().time() >= self._deadline:
             raise httpx.ReadTimeout("Investigation deadline exceeded.", request=request)
+        if self._response_budget is not None and self._response_budget.exhausted:
+            raise self._response_error("Investigation response byte budget exhausted.")
         try:
             await self._tracker.consume(component=self._provider)
         except RequestBudgetExhaustedError as exc:
@@ -125,12 +134,24 @@ class _InvestigationTransport(httpx.AsyncBaseTransport):
         size = response.headers.get("Content-Length", "")
         advertised = int(size) if size.isascii() and size.isdecimal() and len(size) <= 12 else 0
         received = len(response.content) if response.is_stream_consumed else 0
+        if (
+            self._response_budget is not None
+            and received
+            and not self._response_budget.accept(received)
+        ):
+            await response.aclose()
+            raise self._response_error("Investigation response byte budget exhausted.")
         if max(advertised, received) > self._max_response_bytes:
             await response.aclose()
             raise self._response_error("Provider response exceeded the configured byte limit.")
         assert isinstance(response.stream, httpx.AsyncByteStream)
         response.stream = _BoundedResponseStream(
-            response.stream, self._deadline, request, self._max_response_bytes, self._response_error
+            response.stream,
+            self._deadline,
+            request,
+            self._max_response_bytes,
+            self._response_error,
+            self._response_budget,
         )
         return response
 
@@ -149,6 +170,7 @@ async def open_investigation_pipeline(
     web_provider: WebResearchDemandProvider | None = None,
     cache: ProviderCache | None = None,
     cache_ttl_seconds: int = 3600,
+    max_total_response_bytes: int = 16_000_000,
     transport_factory: Callable[[str], httpx.AsyncBaseTransport | None] | None = None,
     pipeline_factory: Callable[[GitHubClient], AfterlifePipeline] | None = None,
 ) -> AsyncIterator[AfterlifePipeline]:
@@ -163,6 +185,7 @@ async def open_investigation_pipeline(
     )
 
     tracker = RequestBudgetTracker.from_investigation_budget(request.budget)
+    response_budget = ResponseByteBudget(max_total_response_bytes)
     deadline = asyncio.get_running_loop().time() + request.budget.max_duration_seconds
 
     def transport(provider: str, max_response_bytes: int) -> httpx.AsyncBaseTransport:
@@ -173,6 +196,7 @@ async def open_investigation_pipeline(
             provider,
             deadline,
             max_response_bytes,
+            response_budget,
         )
 
     async def sleep(delay: float) -> None:
@@ -236,4 +260,5 @@ async def open_investigation_pipeline(
             depsdev_client=depsdev_client,
             web_provider=web_provider,
             request_tracker=tracker,
+            response_budget=response_budget,
         )

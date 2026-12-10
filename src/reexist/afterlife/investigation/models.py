@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from enum import StrEnum
 from typing import Protocol
 
 from pydantic import AwareDatetime, Field
@@ -37,6 +38,17 @@ class AfterlifeProgressEvent(ReexistBaseModel):
     timestamp: AwareDatetime = Field(default_factory=utc_now)
 
 
+class AfterlifeProviderStatus(StrEnum):
+    """Observed provider outcome for an investigated candidate."""
+
+    QUERIED = "queried"
+    DISABLED = "disabled"
+    UNAVAILABLE = "unavailable"
+    QUERY_FAILED = "query_failed"
+    NOT_APPLICABLE = "not_applicable"
+    NO_RELEVANT_FINDINGS = "no_relevant_findings"
+
+
 class ProgressCallback(Protocol):
     """Optional callback invoked as pipeline stages start or complete."""
 
@@ -60,6 +72,7 @@ class AfterlifeCandidateReport(ReexistBaseModel):
     evidence: list[EvidenceRecord] = Field(default_factory=list)
     unknowns: list[str] = Field(default_factory=list)
     errors: list[InvestigationError] = Field(default_factory=list)
+    provider_status: dict[str, AfterlifeProviderStatus] = Field(default_factory=dict)
 
 
 class AfterlifeInvestigationOutput(ReexistBaseModel):

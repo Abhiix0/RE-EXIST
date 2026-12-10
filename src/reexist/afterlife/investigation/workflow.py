@@ -29,13 +29,14 @@ from reexist.afterlife.discovery import (
 from reexist.afterlife.dormancy import classify_dormancy, extract_maintenance_signals
 from reexist.afterlife.history import HistoricalArchaeologyService
 from reexist.afterlife.investigation.adapter import to_shared_investigation_result
-from reexist.afterlife.investigation.budget import ExecutionBudgetCoordinator
+from reexist.afterlife.investigation.budget import ExecutionBudgetCoordinator, ResponseByteBudget
 from reexist.afterlife.investigation.evidence import aggregate_evidence
 from reexist.afterlife.investigation.models import (
     AfterlifeCandidateReport,
     AfterlifeInvestigationCancelled,
     AfterlifeInvestigationOutput,
     AfterlifeProgressEvent,
+    AfterlifeProviderStatus,
     ProgressCallback,
 )
 from reexist.afterlife.licensing import assess_repository_license
@@ -58,9 +59,24 @@ from reexist.models import (
     InvestigationResult,
     InvestigationStatus,
     PartialResultInfo,
+    SourceType,
     utc_now,
 )
 from reexist.tools.budget import RequestBudgetTracker
+
+
+def _provider_status(
+    *, enabled: bool, applicable: bool, has_findings: bool, failed: bool
+) -> AfterlifeProviderStatus:
+    if not enabled:
+        return AfterlifeProviderStatus.DISABLED
+    if failed:
+        return AfterlifeProviderStatus.QUERY_FAILED
+    if has_findings:
+        return AfterlifeProviderStatus.QUERIED
+    if applicable:
+        return AfterlifeProviderStatus.NO_RELEVANT_FINDINGS
+    return AfterlifeProviderStatus.NOT_APPLICABLE
 
 
 class AfterlifePipeline:
@@ -75,12 +91,14 @@ class AfterlifePipeline:
         depsdev_client: DepsDevClient | None = None,
         web_provider: WebResearchDemandProvider | None = None,
         request_tracker: RequestBudgetTracker | None = None,
+        response_budget: ResponseByteBudget | None = None,
     ) -> None:
         self._github = github_client
         self._pypi = pypi_client
         self._osv = osv_client
         self._depsdev = depsdev_client
         self._request_tracker = request_tracker
+        self._response_budget = response_budget
         self._discovery = RepositoryDiscoveryService(github_client)
         self._history = HistoricalArchaeologyService(github_client)
         self._demand = SurvivingDemandService(
@@ -120,7 +138,9 @@ class AfterlifePipeline:
         investigation_id = str(uuid4())
         started_at = utc_now()
         coordinator = ExecutionBudgetCoordinator(
-            request.budget, request_tracker=self._request_tracker
+            request.budget,
+            request_tracker=self._request_tracker,
+            response_budget=self._response_budget,
         )
         all_errors: list[InvestigationError] = []
         all_unknowns: list[str] = []
@@ -152,6 +172,22 @@ class AfterlifePipeline:
         ]
 
         if not discovery_res.candidates and all_errors:
+            budget_state = coordinator.snapshot()
+            unavailable = any(
+                error.code in {"GITHUB_AUTH_ERROR", "GITHUB_PERMISSION_DENIED", "GITHUB_NOT_FOUND"}
+                for error in all_errors
+            )
+            github_status = (
+                AfterlifeProviderStatus.UNAVAILABLE
+                if unavailable
+                else AfterlifeProviderStatus.QUERY_FAILED
+            )
+            self._emit(
+                on_progress,
+                investigation_id,
+                "providers",
+                f"github={github_status.value}",
+            )
             return AfterlifeInvestigationOutput(
                 investigation_id=investigation_id,
                 request_id=request.request_id,
@@ -163,8 +199,10 @@ class AfterlifePipeline:
                     is_partial=True,
                     completed_stages=completed_stages,
                     incomplete_stages=["candidate_investigation"],
-                    reason="No candidates retrieved due to provider errors.",
-                    budget_exhausted=discovery_res.diagnostics.budget_exhausted,
+                    reason=budget_state.exhaustion_reason
+                    or "No candidates retrieved due to provider errors.",
+                    budget_exhausted=budget_state.exhausted
+                    or discovery_res.diagnostics.budget_exhausted,
                 ),
                 started_at=started_at,
                 completed_at=utc_now(),
@@ -384,6 +422,41 @@ class AfterlifePipeline:
                 vuln_assessment.evidence,
                 lic_assessment.evidence,
             )
+            provider_status = {
+                "github": AfterlifeProviderStatus.QUERIED,
+                "pypi": _provider_status(
+                    enabled=self._pypi is not None,
+                    applicable=bool(pypi_pkg_name or inventory.entries),
+                    has_findings=any(
+                        ev.source_type == SourceType.PYPI_PACKAGE for ev in cand_evidence
+                    ),
+                    failed=any(error.code.startswith("PYPI") for error in cand_errors),
+                ),
+                "osv": _provider_status(
+                    enabled=self._osv is not None,
+                    applicable=bool(inventory.entries),
+                    has_findings=any(item.advisories for item in vuln_assessment.items),
+                    failed=bool(vuln_assessment.errors),
+                ),
+                "depsdev": _provider_status(
+                    enabled=self._depsdev is not None,
+                    applicable=any(
+                        entry.resolved_version and not entry.is_dynamic_unresolved
+                        for entry in inventory.entries
+                    ),
+                    has_findings=any(item.observed_dependency_nodes for item in dep_health.items),
+                    failed=any(error.code.startswith("DEPS_DEV") for error in dep_health.errors),
+                ),
+            }
+            self._emit(
+                on_progress,
+                investigation_id,
+                "providers",
+                ", ".join(
+                    f"{provider}={status.value}" for provider, status in provider_status.items()
+                ),
+                repository=full_name,
+            )
             cand_unknowns.extend(dep_health.unknowns)
             cand_unknowns.extend(recovery.unknowns)
             all_errors.extend(cand_errors)
@@ -403,6 +476,7 @@ class AfterlifePipeline:
                     evidence=cand_evidence,
                     unknowns=cand_unknowns,
                     errors=cand_errors,
+                    provider_status=provider_status,
                 )
             )
             checkpoint()

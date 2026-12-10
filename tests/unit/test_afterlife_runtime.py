@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from reexist.afterlife.investigation import open_investigation_pipeline
+from reexist.afterlife.investigation.budget import ResponseByteBudget
 from reexist.afterlife.investigation.runtime import _InvestigationTransport
 from reexist.intelligence.depsdev import DepsDevConfig
 from reexist.intelligence.github import (
@@ -171,3 +172,31 @@ async def test_runtime_bounds_streaming_responses_before_buffering() -> None:
     assert tracker.requests_used == 1
     assert received == [0, 1]
     assert closed == [True]
+
+
+async def test_composed_response_byte_budget_reports_the_resource() -> None:
+    request = InvestigationRequest(
+        mode=InvestigationMode.AFTERLIFE,
+        objective="Evaluate response transfer limit",
+        target_repository="org/tool",
+    )
+
+    def transport(provider: str) -> httpx.MockTransport:
+        return httpx.MockTransport(lambda req: httpx.Response(200, content=b"{}" * 300))
+
+    async with open_investigation_pipeline(
+        request, transport_factory=transport, max_total_response_bytes=512
+    ) as pipeline:
+        result = await pipeline.investigate(request)
+
+    assert result.partial_info.budget_exhausted
+    assert result.partial_info.reason == "Response byte budget exhausted (512)."
+
+
+def test_response_budget_rejects_later_provider_bytes() -> None:
+    budget = ResponseByteBudget(max_bytes=512)
+    assert budget.accept(300)
+    assert not budget.accept(300)
+    assert budget.exhausted
+    assert not budget.accept(1)
+    assert budget.used == 300
