@@ -33,8 +33,9 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A04 | A04.04 | COMPLETE | `39519d5` | Implemented `HistoricalArchaeologyService` with partial-result preservation |
 | A05 | A05.01 | COMPLETE | `9534bd7` | Defined surviving demand contracts (`afterlife.demand.models`) |
 | A05 | A05.02 | COMPLETE | `1875370` | Implemented GitHub community demand analyzer (`analyze_community_demand`) |
-| A05 | A05.03 | COMPLETE | pending | Implemented read-only PyPI metadata provider (`reexist.intelligence.pypi`) |
-| A05 | A05.04–A05.05 | PENDING | — | Demand deduplication/quality and demand assessment service |
+| A05 | A05.03 | COMPLETE | `345a823` | Implemented read-only PyPI metadata provider (`reexist.intelligence.pypi`) |
+| A05 | A05.04 | COMPLETE | pending | Implemented demand deduplication & quality (`deduplicate_demand_observations`) |
+| A05 | A05.05 | PENDING | — | Surviving demand assessment service (`SurvivingDemandService`) |
 | A06 | A06.01–A06.06 | PENDING | — | Static technical archaeology |
 | A07 | A07.01–A07.06 | PENDING | — | Dependency, security (OSV/deps.dev), and licensing intelligence |
 | A08 | A08.01–A08.05 | PENDING | — | Recovery feasibility and modernization planning |
