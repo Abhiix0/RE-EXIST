@@ -49,8 +49,9 @@ def _make_gh_transport(
     cancel_on_tree: bool = False,
     requested_paths: list[str] | None = None,
     dependencies: tuple[str, ...] = ("requests==2.31.0",),
+    archived: bool = False,
 ) -> httpx.MockTransport:
-    now = datetime(2026, 12, 10, tzinfo=UTC)
+    now = datetime.now(UTC)
     pyproject_b64 = base64.b64encode(
         (
             '[project]\nname = "tool"\nrequires-python = ">=3.9"\n'
@@ -79,6 +80,7 @@ def _make_gh_transport(
                     "updated_at": (now - timedelta(days=30)).isoformat(),
                     "pushed_at": (now - timedelta(days=pushed_days_ago)).isoformat(),
                     "open_issues_count": len(issues_payload or []),
+                    "archived": archived,
                     "license": (
                         {"key": license_spdx.lower(), "name": license_spdx, "spdx_id": license_spdx}
                         if license_spdx
@@ -185,7 +187,7 @@ def _make_gh_transport(
 @pytest.mark.integration
 async def test_pipeline_dormant_with_surviving_demand_and_vulnerable_deps() -> None:
     """Full end-to-end investigation of a dormant repo with demand and OSV advisories."""
-    now = datetime(2026, 12, 10, tzinfo=UTC)
+    now = datetime.now(UTC)
     issues = [
         {
             "id": i,

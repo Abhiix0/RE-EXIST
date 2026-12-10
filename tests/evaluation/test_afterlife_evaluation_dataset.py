@@ -6,11 +6,12 @@ import httpx
 import pytest
 from tests.integration.test_afterlife_pipeline import _make_gh_transport
 
-from reexist.afterlife.investigation import AfterlifePipeline
+from reexist.afterlife.investigation import open_investigation_pipeline
 from reexist.models import (
     FeasibilityStatus,
     InvestigationMode,
     InvestigationRequest,
+    InvestigationStatus,
     MaintenanceStatus,
     UnifiedVerdict,
 )
@@ -19,7 +20,7 @@ from reexist.models import (
 @pytest.mark.evaluation
 async def test_curated_afterlife_evaluation_dataset() -> None:
     """Evaluates maintenance classification, blockers, successors, and unknowns across 8 cases."""
-    now = datetime(2026, 12, 10, tzinfo=UTC)
+    now = datetime.now(UTC)
     stable_releases = [
         {
             "id": i,
@@ -108,6 +109,12 @@ async def test_curated_afterlife_evaluation_dataset() -> None:
             MaintenanceStatus.POTENTIALLY_DORMANT,
             UnifiedVerdict.PASS,
         ),
+        (
+            "org/archived",
+            _make_gh_transport(full_name="org/archived", archived=True, pushed_days_ago=300),
+            MaintenanceStatus.ARCHIVED,
+            UnifiedVerdict.INVESTIGATE,
+        ),
         # 6. Missing license blocker
         (
             "org/no-license",
@@ -127,8 +134,10 @@ async def test_curated_afterlife_evaluation_dataset() -> None:
             objective=f"Evaluate {slug}",
             target_repository=slug,
         )
-        async with GitHubClientWrapper(transport) as gh:
-            out = await AfterlifePipeline(gh).run_detailed(req)
+        async with open_investigation_pipeline(
+            req, transport_factory=lambda _provider, mock=transport: mock
+        ) as pipeline:
+            out = await pipeline.run_detailed(req)
         rep = out.candidate_reports[0]
         assert rep.dormancy is not None
         assert rep.dormancy.status == expected_maint, f"{slug}: got {rep.dormancy.status}"
@@ -139,16 +148,23 @@ async def test_curated_afterlife_evaluation_dataset() -> None:
             assert rep.recovery.feasibility_status == FeasibilityStatus.INFEASIBLE
 
 
-class GitHubClientWrapper:
-    """Async context helper for evaluation cases."""
+@pytest.mark.evaluation
+async def test_unavailable_repository_produces_no_unsupported_verdict() -> None:
+    request = InvestigationRequest(
+        mode=InvestigationMode.AFTERLIFE,
+        objective="Evaluate an unobservable repository",
+        target_repository="org/unobservable",
+    )
+    async with open_investigation_pipeline(
+        request,
+        transport_factory=lambda provider: httpx.MockTransport(
+            lambda http_request: httpx.Response(404)
+        ),
+    ) as pipeline:
+        result = await pipeline.investigate(request)
 
-    def __init__(self, transport: httpx.MockTransport) -> None:
-        from reexist.intelligence.github import GitHubClient
-
-        self._client = GitHubClient(http_transport=transport)
-
-    async def __aenter__(self):  # type: ignore[no-untyped-def]
-        return await self._client.__aenter__()
-
-    async def __aexit__(self, *args: object) -> None:
-        await self._client.aclose()
+    assert result.status == InvestigationStatus.FAILED
+    assert result.partial_info.is_partial
+    assert result.verdict is None
+    assert result.evidence == []
+    assert any(error.code == "GITHUB_NOT_FOUND" for error in result.errors)
