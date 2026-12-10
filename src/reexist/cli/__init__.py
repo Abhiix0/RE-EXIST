@@ -1,19 +1,11 @@
 """Command-line interface for RE:EXIST.
 
-Provides the `reexist` executable entrypoint. Full command workflows
-are scheduled for Phase P07.
+Provides the `reexist` executable entrypoint supporting AFTERLIFE discovery,
+repository investigation, and local SQLite history management.
 
 Owner: Abhi.
-Status: Foundation entrypoint only.
 """
 
-from reexist import __version__
+from reexist.cli.app import build_parser, main, run_cli
 
-
-def main() -> int:
-    """Entry point for the `reexist` CLI executable."""
-    print(f"RE:EXIST v{__version__} (foundation)")
-    return 0
-
-
-__all__ = ["main"]
+__all__ = ["build_parser", "main", "run_cli"]

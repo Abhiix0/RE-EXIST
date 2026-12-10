@@ -1,0 +1,131 @@
+"""Unit and integration tests for the `reexist` CLI."""
+
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+from tests.integration.test_afterlife_pipeline import _make_gh_transport
+
+from reexist import __version__
+from reexist.afterlife.discovery import RepositoryDiscoveryService
+from reexist.afterlife.investigation import AfterlifePipeline
+from reexist.cli import main, run_cli
+from reexist.intelligence.github import GitHubClient
+
+
+@pytest.mark.unit
+def test_cli_help_and_version_work_without_credentials(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`reexist` root help and --version succeed without API keys."""
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    assert "reexist" in out
+
+    with pytest.raises(SystemExit) as exc_info:
+        main(["--version"])
+    assert exc_info.value.code == 0
+    assert __version__ in capsys.readouterr().out
+
+
+@pytest.mark.integration
+def test_cli_investigate_discover_and_history_lifecycle(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Exercises investigate, history list/show/evidence/export/delete, and discover."""
+    db_path = tmp_path / "cli.sqlite3"
+    export_path = tmp_path / "export.json"
+
+    def pipe_factory(_: GitHubClient) -> AfterlifePipeline:
+        return AfterlifePipeline(GitHubClient(http_transport=_make_gh_transport()))
+
+    rc = run_cli(
+        [
+            "--db-path",
+            str(db_path),
+            "afterlife",
+            "investigate",
+            "org/tool",
+            "--json",
+        ],
+        pipeline_factory=pipe_factory,
+    )
+    assert rc == 0
+    inv_payload = json.loads(capsys.readouterr().out)
+    inv_id = inv_payload["investigation_id"]
+
+    # History list
+    assert run_cli(["--db-path", str(db_path), "history", "list", "--json"]) == 0
+    listed = json.loads(capsys.readouterr().out)
+    assert listed[0]["investigation_id"] == inv_id
+
+    # History show & evidence
+    assert run_cli(["--db-path", str(db_path), "history", "show", inv_id, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["investigation_id"] == inv_id
+
+    assert run_cli(["--db-path", str(db_path), "history", "evidence", inv_id, "--json"]) == 0
+    ev_rows = json.loads(capsys.readouterr().out)
+    assert len(ev_rows) >= 1
+
+    # Export & delete
+    assert (
+        run_cli(
+            [
+                "--db-path",
+                str(db_path),
+                "history",
+                "export",
+                inv_id,
+                "--output",
+                str(export_path),
+            ]
+        )
+        == 0
+    )
+    assert json.loads(export_path.read_text(encoding="utf-8"))["investigation_id"] == inv_id
+    capsys.readouterr()
+
+    assert run_cli(["--db-path", str(db_path), "history", "delete", inv_id]) == 0
+    capsys.readouterr()
+    assert run_cli(["--db-path", str(db_path), "history", "show", inv_id]) == 1
+    capsys.readouterr()
+
+    # Discover command
+    def disc_handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "total_count": 1,
+                "incomplete_results": False,
+                "items": [
+                    {
+                        "id": 42,
+                        "name": "cli-tool",
+                        "full_name": "org/cli-tool",
+                        "owner": {"login": "org"},
+                        "html_url": "https://github.com/org/cli-tool",
+                        "language": "Python",
+                        "default_branch": "main",
+                        "created_at": "2021-01-01T00:00:00Z",
+                        "updated_at": "2024-01-01T00:00:00Z",
+                    }
+                ],
+            },
+        )
+
+    def disc_factory(_: GitHubClient) -> RepositoryDiscoveryService:
+        return RepositoryDiscoveryService(
+            GitHubClient(http_transport=httpx.MockTransport(disc_handler))
+        )
+
+    assert (
+        run_cli(
+            ["afterlife", "discover", "python cli", "--language", "Python", "--json"],
+            discovery_factory=disc_factory,
+        )
+        == 0
+    )
+    disc_out = json.loads(capsys.readouterr().out)
+    assert disc_out["candidates"][0]["repository"]["full_name"] == "org/cli-tool"
