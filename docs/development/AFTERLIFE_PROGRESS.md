@@ -29,8 +29,8 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A03 | A03.05 | COMPLETE | `ec6b82c` | Added dormancy evaluation suite and documented classification policy |
 | A04 | A04.01 | COMPLETE | `cb724c5` | Implemented chronological `build_repository_timeline` with provenance |
 | A04 | A04.02 | COMPLETE | `33d9634` | Implemented `extract_project_lifecycle` for purpose & lifecycle extracts |
-| A04 | A04.03 | COMPLETE | pending | Implemented fork & successor intelligence (`analyze_forks_and_successors`) |
-| A04 | A04.04 | PENDING | — | Historical assessment service (`HistoricalArchaeologyService`) |
+| A04 | A04.03 | COMPLETE | `f6075c6` | Implemented fork & successor intelligence (`analyze_forks_and_successors`) |
+| A04 | A04.04 | COMPLETE | pending | Implemented `HistoricalArchaeologyService` with partial-result preservation |
 | A05 | A05.01–A05.05 | PENDING | — | Surviving demand intelligence & PyPI provider |
 | A06 | A06.01–A06.06 | PENDING | — | Static technical archaeology |
 | A07 | A07.01–A07.06 | PENDING | — | Dependency, security (OSV/deps.dev), and licensing intelligence |

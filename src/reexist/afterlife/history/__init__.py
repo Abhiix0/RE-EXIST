@@ -6,6 +6,10 @@ from reexist.afterlife.history.lifecycle import (
     ProjectLifecycleSummary,
     extract_project_lifecycle,
 )
+from reexist.afterlife.history.service import (
+    HistoricalArchaeologyService,
+    HistoricalAssessment,
+)
 from reexist.afterlife.history.successors import (
     ForkCandidate,
     ForkClassification,
@@ -22,6 +26,8 @@ from reexist.afterlife.history.timeline import (
 __all__ = [
     "ForkCandidate",
     "ForkClassification",
+    "HistoricalArchaeologyService",
+    "HistoricalAssessment",
     "LifecycleExtract",
     "LifecycleStatementKind",
     "ProjectLifecycleSummary",
