@@ -64,9 +64,9 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A10 | A10.04 | COMPLETE | `20fa046` | Implemented bounded, credential-safe `ProviderCache` |
 | A10 | A10.05 | COMPLETE | `6907368` | Added SQLite resilience tests & local storage documentation |
 | A11 | A11.01–A11.05 | COMPLETE | `4a83ca6` | Implemented `reexist` CLI (`afterlife investigate/discover`, `history list/show/evidence/export/delete`) |
-| A12 | A12.01–A12.05 | COMPLETE | pending | Added curated 6-case evaluation dataset, optional live eval, and security audit tests |
-| A13 | A13.01–A13.03 | PENDING | — | Shared agent integration readiness |
+| A12 | A12.01–A12.05 | COMPLETE | `d2057e9` | Added curated 6-case evaluation dataset, optional live eval, and security audit tests |
+| A13 | A13.01–A13.03 | COMPLETE | pending | Exposed `AfterlifeToolset`, cross-foundation handoff tests, and integration docs |
 | A14 | A14.01–A14.03 | PENDING | — | Packaging and release readiness |
 
 ## Next Checkpoint
-`A13.01 — Agent-facing tool interfaces`
+`A14.01 — Packaging and release readiness`
