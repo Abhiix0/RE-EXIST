@@ -61,12 +61,12 @@ Authoritative checkpoint ledger for AFTERLIFE (`A01R` through `A14`). Commit has
 | A10 | A10.01 | COMPLETE | `ae27123` | Implemented versioned SQLite database & migrations (`SQLiteDatabase`) |
 | A10 | A10.02 | COMPLETE | pending | Implemented `InvestigationRepository` & `EvidenceRepository` (A10.02/A10.03) |
 | A10 | A10.03 | ALREADY COMPLETE | — | `EvidenceRepository` implemented alongside `InvestigationRepository` in `repositories.py` |
-| A10 | A10.04 | COMPLETE | pending | Implemented bounded, credential-safe `ProviderCache` |
-| A10 | A10.05 | PENDING | — | Storage resilience tests & local storage documentation |
+| A10 | A10.04 | COMPLETE | `20fa046` | Implemented bounded, credential-safe `ProviderCache` |
+| A10 | A10.05 | COMPLETE | pending | Added SQLite resilience tests & local storage documentation |
 | A11 | A11.01–A11.05 | PENDING | — | CLI (`reexist afterlife ...`) |
 | A12 | A12.01–A12.05 | PENDING | — | Evaluation dataset, security hardening, performance |
 | A13 | A13.01–A13.03 | PENDING | — | Shared agent integration readiness |
 | A14 | A14.01–A14.03 | PENDING | — | Packaging and release readiness |
 
 ## Next Checkpoint
-`A10.01 — Database architecture`
+`A11.01 — CLI foundation`
