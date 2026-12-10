@@ -5,15 +5,21 @@ Status: Provisional foundation contracts (Phase 00).
 
 from uuid import uuid4
 
-from pydantic import AnyUrl, AwareDatetime, Field, field_validator, model_validator
+from pydantic import AwareDatetime, Field, field_validator, model_validator
 
+from reexist.models.assessments import (
+    AlternativeSolution,
+    ConfidenceAssessment,
+    FeasibilityAssessment,
+    OpportunityVerdict,
+    ScoreBreakdown,
+)
+from reexist.models.beforelife import OpportunityAssessment
 from reexist.models.enums import (
     ConfidenceLevel,
     ErrorSeverity,
-    FeasibilityStatus,
     InvestigationMode,
     InvestigationStatus,
-    MaintenanceStatus,
     RiskSeverity,
     UnifiedVerdict,
 )
@@ -50,31 +56,6 @@ class InvestigationRequest(ReexistBaseModel):
         if len(cleaned) != len(items):
             raise ValueError("List items must not be empty or whitespace-only.")
         return cleaned
-
-
-class FeasibilityAssessment(ReexistBaseModel):
-    """Technical, licensing, and effort feasibility with explicit unknowns."""
-
-    status: FeasibilityStatus = FeasibilityStatus.UNKNOWN
-    technical_summary: str = Field(min_length=1, max_length=2000)
-    is_license_compatible: bool | None = Field(default=None)
-    license_name: str | None = Field(default=None, max_length=120)
-    blockers: list[str] = Field(default_factory=list)
-    unknown_factors: list[str] = Field(default_factory=list)
-    estimated_effort: str | None = Field(default=None, max_length=200)
-    evidence_refs: list[EvidenceReference] = Field(default_factory=list)
-
-
-class AlternativeSolution(ReexistBaseModel):
-    """Existing maintained, dormant, or discontinued alternative."""
-
-    name: str = Field(min_length=1, max_length=200)
-    url: AnyUrl | None = Field(default=None)
-    maintenance_status: MaintenanceStatus = MaintenanceStatus.UNKNOWN
-    summary: str = Field(min_length=1, max_length=1000)
-    strengths: list[str] = Field(default_factory=list)
-    gaps: list[str] = Field(default_factory=list)
-    evidence_refs: list[EvidenceReference] = Field(default_factory=list)
 
 
 class Risk(ReexistBaseModel):
@@ -133,6 +114,10 @@ class InvestigationResult(ReexistBaseModel):
     unknowns: list[str] = Field(default_factory=list)
     errors: list[InvestigationError] = Field(default_factory=list)
     partial_info: PartialResultInfo = Field(default_factory=PartialResultInfo)
+    beforelife_assessment: OpportunityAssessment | None = Field(default=None)
+    score_breakdown: ScoreBreakdown | None = Field(default=None)
+    confidence_assessment: ConfidenceAssessment | None = Field(default=None)
+    opportunity_verdict: OpportunityVerdict | None = Field(default=None)
     started_at: AwareDatetime = Field(default_factory=utc_now)
     completed_at: AwareDatetime | None = Field(default=None)
 
@@ -149,4 +134,15 @@ class InvestigationResult(ReexistBaseModel):
             raise ValueError("Partial investigations must set partial_info.is_partial=True.")
         if self.status == InvestigationStatus.FAILED and not self.errors:
             raise ValueError("Failed investigations must record at least one InvestigationError.")
+        if (
+            self.opportunity_verdict is not None
+            and self.verdict is not None
+            and self.opportunity_verdict.verdict != self.verdict
+        ):
+            raise ValueError("opportunity_verdict.verdict must match top-level verdict.")
+        if (
+            self.confidence_assessment is not None
+            and self.confidence_assessment.level != self.confidence
+        ):
+            raise ValueError("confidence_assessment.level must match top-level confidence.")
         return self
