@@ -13,6 +13,11 @@ from reexist.tools.research.contracts import (
     WebRetriever,
     WebSearchProvider,
 )
+from reexist.tools.research.retrieval import (
+    PublicWebRetriever,
+    WebRetrievalError,
+    validate_public_web_url,
+)
 from reexist.tools.research.search import DDGSWebSearchProvider
 
 __all__ = [
@@ -21,11 +26,14 @@ __all__ = [
     "ExtractedContent",
     "ProviderAvailability",
     "ProviderAvailabilityStatus",
+    "PublicWebRetriever",
     "ResearchDiagnostic",
     "SearchHit",
     "SearchRequest",
     "SearchResult",
     "WebPageDocument",
+    "WebRetrievalError",
     "WebRetriever",
     "WebSearchProvider",
+    "validate_public_web_url",
 ]
