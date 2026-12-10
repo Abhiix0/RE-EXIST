@@ -13,9 +13,11 @@ from reexist.tools.research.contracts import (
     WebRetriever,
     WebSearchProvider,
 )
+from reexist.tools.research.search import DDGSWebSearchProvider
 
 __all__ = [
     "ContentExtractor",
+    "DDGSWebSearchProvider",
     "ExtractedContent",
     "ProviderAvailability",
     "ProviderAvailabilityStatus",
