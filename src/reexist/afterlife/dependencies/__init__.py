@@ -11,6 +11,12 @@ from reexist.afterlife.dependencies.inventory import (
     DependencyInventory,
     build_dependency_inventory,
 )
+from reexist.afterlife.dependencies.vulnerabilities import (
+    DependencyVulnerabilityItem,
+    VulnerabilityAssessment,
+    VulnerabilityExposureStatus,
+    assess_dependency_vulnerabilities,
+)
 
 __all__ = [
     "DependencyEntry",
@@ -18,6 +24,10 @@ __all__ = [
     "DependencyHealthItem",
     "DependencyHealthStatus",
     "DependencyInventory",
+    "DependencyVulnerabilityItem",
+    "VulnerabilityAssessment",
+    "VulnerabilityExposureStatus",
     "assess_dependency_health",
+    "assess_dependency_vulnerabilities",
     "build_dependency_inventory",
 ]
