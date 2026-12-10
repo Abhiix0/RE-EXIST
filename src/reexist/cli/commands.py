@@ -15,7 +15,10 @@ from reexist.afterlife.discovery import (
 )
 from reexist.afterlife.investigation import AfterlifeProgressEvent, open_investigation_pipeline
 from reexist.cli.app import DiscoveryFactory, PipelineFactory
+from reexist.intelligence.depsdev import DepsDevConfig
 from reexist.intelligence.github import GitHubConfig
+from reexist.intelligence.osv import OSVConfig
+from reexist.intelligence.pypi import PyPIConfig
 from reexist.memory import EvidenceRepository, InvestigationRepository, SQLiteDatabase
 from reexist.models import (
     InvestigationBudget,
@@ -48,8 +51,14 @@ async def run_investigate_command(
         if not args.json_output:
             print(f"[{event.stage}] {event.message}", file=sys.stderr)
 
+    disabled = getattr(args, "disable_provider", ())
     async with open_investigation_pipeline(
-        request, github=config, pipeline_factory=pipeline_factory
+        request,
+        github=config,
+        pypi=None if "pypi" in disabled else PyPIConfig(),
+        osv=None if "osv" in disabled else OSVConfig(),
+        depsdev=None if "depsdev" in disabled else DepsDevConfig(),
+        pipeline_factory=pipeline_factory,
     ) as pipeline:
         result = await pipeline.investigate(request, on_progress=on_progress)
 
@@ -73,6 +82,8 @@ async def run_investigate_command(
             print(f"Open unknowns:    {len(result.unknowns)}")
         if result.errors:
             print(f"Errors:           {len(result.errors)}")
+            for error in result.errors:
+                print(f"  {error.component}: {error.code}")
 
     return 1 if result.status == InvestigationStatus.FAILED else 0
 

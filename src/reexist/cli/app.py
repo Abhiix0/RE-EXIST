@@ -66,6 +66,13 @@ def build_parser() -> argparse.ArgumentParser:
     inv_parser.add_argument("--max-requests", type=int, default=40, help="Outbound request budget.")
     inv_parser.add_argument("--max-duration", type=int, default=180, help="Duration budget (sec).")
     inv_parser.add_argument(
+        "--disable-provider",
+        action="append",
+        choices=("pypi", "osv", "depsdev"),
+        default=[],
+        help="Disable an optional ecosystem provider. Can be repeated.",
+    )
+    inv_parser.add_argument(
         "--no-save",
         action="store_true",
         help="Do not persist investigation results to local SQLite.",

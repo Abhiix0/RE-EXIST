@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 from datetime import UTC, datetime, timedelta
+from functools import partial
 
 import httpx
 import pytest
@@ -14,6 +15,8 @@ from reexist.afterlife.investigation import (
     AfterlifeProgressEvent,
     open_investigation_pipeline,
 )
+from reexist.cli import commands
+from reexist.cli.app import run_cli
 from reexist.intelligence.github import GitHubClient, GitHubConfig
 from reexist.intelligence.osv import OSVClient
 from reexist.intelligence.pypi import PyPIClient
@@ -349,3 +352,53 @@ async def test_composed_pipeline_preserves_discovery_evidence_when_retry_uses_fi
     assert result.status == InvestigationStatus.PARTIAL
     assert result.partial_info.budget_exhausted
     assert result.evidence
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("osv_mode", ["enabled", "disabled", "failed"])
+def test_cli_uses_provider_composition(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    osv_mode: str,
+) -> None:
+    opened: list[str] = []
+    requests: list[tuple[str, str]] = []
+
+    def transport_factory(provider: str) -> httpx.MockTransport:
+        opened.append(provider)
+        if provider == "github":
+            return _make_gh_transport()
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requests.append((provider, request.url.path))
+            if provider == "pypi":
+                return httpx.Response(200, json={"info": {"name": "requests", "version": "2.32.0"}})
+            if osv_mode == "failed":
+                return httpx.Response(403)
+            return httpx.Response(200, json={"vulns": [{"id": "GHSA-fixture"}]})
+
+        return httpx.MockTransport(handler)
+
+    monkeypatch.setattr(
+        commands,
+        "open_investigation_pipeline",
+        partial(open_investigation_pipeline, transport_factory=transport_factory),
+    )
+    args = ["afterlife", "investigate", "org/tool", "--json", "--no-save"]
+    if osv_mode == "disabled":
+        args += ["--disable-provider", "osv"]
+    assert run_cli(args, github_config=GitHubConfig()) == 0
+    result = json.loads(capsys.readouterr().out)
+
+    assert {"github", "pypi", "depsdev"} <= set(opened)
+    assert ("osv" in opened) == (osv_mode != "disabled")
+    assert ("pypi", "/pypi/requests/json") in requests
+    assert (("osv", "/v1/query") in requests) == (osv_mode != "disabled")
+    if osv_mode == "failed":
+        assert result["status"] == "partial"
+        assert any(error["code"] == "OSV_QUERY_ERROR" for error in result["errors"])
+        assert result["evidence"]
+    else:
+        assert result["status"] == "completed"
+        if osv_mode == "enabled":
+            assert any("GHSA-fixture" in record["claim"] for record in result["evidence"])
