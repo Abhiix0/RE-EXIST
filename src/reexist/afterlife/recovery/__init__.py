@@ -10,6 +10,7 @@ from reexist.afterlife.recovery.models import (
     RecoveryStrategyOption,
 )
 from reexist.afterlife.recovery.roadmap import build_modernization_roadmap
+from reexist.afterlife.recovery.strategies import compare_recovery_strategies
 
 __all__ = [
     "BlockerCategory",
@@ -19,5 +20,6 @@ __all__ = [
     "RecoveryBlocker",
     "RecoveryStrategyOption",
     "build_modernization_roadmap",
+    "compare_recovery_strategies",
     "detect_recovery_blockers",
 ]
