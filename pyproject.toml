@@ -9,8 +9,10 @@ description = "RE:EXIST — Single-agent software opportunity intelligence with 
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "ddgs>=9.16.1",
     "httpx>=0.28,<1.0",
     "pydantic>=2.10,<3.0",
+    "trafilatura>=1.8.0",
 ]
 # Proposed runtime dependencies (deferred until corresponding phases):
 # - pydantic-ai (single-agent orchestration)
