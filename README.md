@@ -1,67 +1,111 @@
-# RE:EXIST
+<p align="center">
+  <img src="assets/logo.svg" alt="RE:EXIST logo" width="280">
+</p>
 
-> Before the first commit. Beyond the last.
+<h1 align="center">RE:EXIST</h1>
 
-RE:EXIST is a local-first, CLI-first software opportunity intelligence product built around a **single reasoning agent** and two investigation foundations:
+<p align="center">
+  <strong>Before the first commit. Beyond the last.</strong><br>
+  Discover what deserves to exist — and what deserves to exist again.
+</p>
 
-- **BEFORELIFE**: Discover software worth creating (unmet problems, demand validation, existing alternatives, competitive gaps, and MVP scoping).
-- **AFTERLIFE**: Discover software worth reviving (dormant open-source projects, dormancy classification, surviving demand, read-only technical archaeology, license eligibility, and recovery planning).
+<p align="center">
+  <a href="https://github.com/Yashabhi0/RE-EXIST/actions/workflows/ci.yml">
+    <img src="https://github.com/Yashabhi0/RE-EXIST/actions/workflows/ci.yml/badge.svg" alt="CI">
+  </a>
+  <img src="https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white" alt="Python 3.12+">
+  <img src="https://img.shields.io/badge/architecture-local--first%20%7C%20%E2%82%B90%20mandatory-1f2937" alt="Local-First">
+</p>
+
+RE:EXIST is an evidence-driven, local-first software opportunity intelligence system built around a single reasoning agent and two complementary investigation foundations.
+
+---
+
+## What Is RE:EXIST?
+
+Developers frequently invest weeks into projects based on gut feel, surface-level trends, or incomplete research — overlooking existing tools, misjudging demand, or reinventing software that already exists in a recoverable state.
+
+RE:EXIST addresses this by investigating two complementary engineering questions using verifiable, source-traceable evidence:
+
+- **What unresolved problems genuinely deserve new software?**
+- **Which abandoned or neglected open-source projects deserve another life?**
+
+Instead of acting as a generic idea generator, RE:EXIST is designed to separate validated demand from noise, surface contradictory evidence, evaluate technical feasibility, and recommend whether to build, revive, modernize, extend, or pass.
+
+---
+
+## Two Investigation Foundations
+
+RE:EXIST is **one product, one repository, and one reasoning agent** composed of two independent investigation modules:
+
+| Foundation | Mission | Core Scope | Status |
+|---|---|---|---|
+| **BEFORELIFE** | Discover what deserves to exist | Problem discovery from public communities, cross-source clustering and deduplication, demand validation, alternative/gap analysis, adversarial validation, technical feasibility, and MVP scoping. | Architecture & contracts implemented; discovery adapters planned |
+| **AFTERLIFE** | Recover what deserves to return | Dormant repository discovery, dormancy classification, historical & surviving-demand analysis, read-only technical archaeology, license eligibility, and recovery roadmaps. | Read-only GitHub client implemented; analyzers planned |
 
 A shared cross-lifecycle intelligence layer compares creation, revival, modernization, and extension strategies using verifiable, source-traceable evidence.
 
-## Current status
+## Current Status (Phase 00: Shared Engineering Foundation)
 
 | Area | Status | Notes |
 |---|---|---|
 | Package layout (`src/reexist/`) | **Implemented** | 12 module boundaries established under `src` layout |
 | Shared data contracts (`reexist.models`) | **Implemented (Provisional)** | Pydantic v2 models and enums; pending joint approval |
-| Intelligence providers (`reexist.intelligence`) | **Implemented** | GitHub REST and issue search, PyPI, deps.dev, and OSV. Optional GitHub.com Discussions client verified with mocks. |
-| AFTERLIFE engine (`reexist.afterlife`) | **Implemented (Standalone)** | Discovery, dormancy, history, demand, static archaeology, deps/licensing, recovery, pipeline, `AfterlifeToolset` |
-| Local persistence (`reexist.memory`) | **Implemented** | SQLite investigation history, provenance, feedback, and caching for public deps.dev dependency graphs |
-| CLI (`reexist.cli`) | **Implemented (AFTERLIFE & History)** | `reexist afterlife inspect/investigate/discover` and `reexist history list/show/evidence/export/delete` |
 | Engineering tooling & CI | **Implemented** | `uv`, Hatchling, Ruff, mypy (`strict`), pytest, GitHub Actions |
-| BEFORELIFE, shared agent, scoring, dossiers | **Separate integration** | End-to-end shared product verification is pending. |
+| CLI entrypoint (`reexist`) | **Stub only** | Prints foundation version; full CLI scheduled for Phase P07 |
+| Investigation engines (`beforelife`, `afterlife`, `agent`) | **Planned** | Not yet implemented |
+| Provider integrations, SQLite memory, scoring, dossiers | **Planned** | Not yet implemented |
 
 ## Local Development Setup
 
 ### Prerequisites
 
-- Python 3.12+
-- [uv](https://docs.astral.sh/uv/)
+- **Python 3.12+**
+- **[uv](https://docs.astral.sh/uv/)**
 
-No API keys or paid services are required to install the package or run foundation tests.
+No API keys or paid services are required to install the package or run the offline test suite.
 
-### Setup & Verification
+### Installation & Local Setup
 
 ```bash
-# Install locked dependencies (including dev tools)
+# Clone the repository
+git clone https://github.com/Yashabhi0/RE-EXIST.git
+cd RE-EXIST
+
+# Install locked dependencies (including dev tooling)
 uv sync --locked
 
-# Run the foundation CLI entrypoint
-uv run reexist
+# Optional: copy local environment template (never commit .env)
+cp .env.example .env
 
-# Run quality and test gates
+# Run the current foundation CLI stub
+uv run reexist
+```
+
+Currently, `uv run reexist` prints the foundation version (`RE:EXIST v0.1.0 (foundation)`). Full investigation subcommands are scheduled for later phases.
+
+---
+
+## Testing & Quality
+
+All mandatory tests run offline using deterministic fixtures and `httpx.MockTransport` (optional live GitHub smoke tests are skipped unless `REEXIST_RUN_LIVE_GITHUB_TESTS=1` is set).
+
+```bash
+# Run the test suite
+uv run pytest
+
+# Run Ruff linter and format verification
 uv run ruff check .
 uv run ruff format --check .
+
+# Run strict static type checking
 uv run mypy src
-uv run pytest
+
+# Build distribution artifacts
 uv build
 ```
 
-Export the environment overrides your workflow needs. `.env.example` lists example values. Keep credentials out of Git.
-
-## Standalone AFTERLIFE
-
-```bash
-uv run reexist afterlife discover "python developer tools" --language Python
-uv run reexist afterlife inspect pallets/itsdangerous --max-requests 40 --max-duration 180
-uv run reexist history list
-uv run reexist history evidence <investigation-id> --json
-```
-
-`investigate` is an alias for the same workflow. Discovery currently takes a topic argument even when language is supplied. Saved investigations use `REEXIST_DB_PATH` or `./data/reexist.sqlite3`. Pass `--no-save` to skip SQLite use, `--no-cache` to bypass the research cache, or repeat `--disable-provider` with `pypi`, `osv` or `depsdev` to control ecosystem lookups.
-
-The investigation can run with anonymous GitHub REST access. Evidence and partial results remain usable when a request limit, provider error, or cancellation interrupts the workflow. The CLI exposes provider outcomes in human-readable progress. The default CLI activates GitHub, PyPI, OSV and deps.dev where relevant. [Integration handoff](docs/integration/AFTERLIFE_A15_HANDOFF.md) · [Evaluation](docs/evaluation/AFTERLIFE_A15_EVALUATION.md)
+Optional environment overrides can be placed in `.env` (copied from `.env.example`). Never commit `.env` or credentials.
 
 ## Architecture & Module Ownership
 
@@ -69,16 +113,16 @@ RE:EXIST uses one repository, one product, and one reasoning agent. `BEFORELIFE`
 
 | Module | Ownership | Responsibility | Status |
 |---|---|---|---|
-| `reexist.afterlife` | Abhi | Repository discovery, dormancy classification, recovery planning | Standalone workflows implemented |
-| `reexist.beforelife` | Developer B | Problem discovery, clustering, demand validation, MVP definition | Separate integration |
-| `reexist.intelligence` | Abhi | Read-only GitHub, PyPI, deps.dev and OSV adapters | Implemented |
-| `reexist.memory` | Abhi | Local SQLite persistence for investigations, evidence, and feedback | Implemented |
-| `reexist.cli` | Abhi | `reexist` CLI commands and progress reporting | AFTERLIFE and history implemented |
+| `reexist.afterlife` | Abhi | Repository discovery, dormancy classification, recovery planning | Stub |
+| `reexist.beforelife` | Developer B | Problem discovery, clustering, demand validation, MVP definition | Stub |
+| `reexist.intelligence` | Abhi | Read-only GitHub, PyPI, deps.dev, OSV, and static analysis adapters | Stub |
+| `reexist.memory` | Abhi | Local SQLite persistence for investigations, evidence, and feedback | Stub |
+| `reexist.cli` | Abhi | `reexist` CLI commands and progress reporting | Minimal entrypoint |
 | `reexist.agent` | Shared (Dev B lead) | Single-agent orchestration and budget enforcement | Stub |
 | `reexist.scoring` | Shared (Dev B lead) | Rubric scoring, eligibility gates, and confidence evaluation | Stub |
 | `reexist.dossiers` | Shared (Dev B lead) | Terminal, Markdown, and sanitized JSON dossier generation | Stub |
 | `reexist.models` | Shared | Provider-independent Pydantic v2 contracts | Implemented (Provisional) |
-| `reexist.tools` | Shared | Deterministic tooling, bounded HTTP and request accounting | Shared transport and request tracker implemented |
+| `reexist.tools` | Shared | Deterministic, read-only tool interfaces | Stub |
 | `reexist.evidence` | Shared | Evidence normalization, verification, and traceability | Stub |
 | `reexist.config` | Shared | Local configuration and developer profile | Stub |
 
@@ -99,5 +143,4 @@ RE:EXIST uses one repository, one product, and one reasoning agent. `BEFORELIFE`
 
 ## License
 
-No open-source license has been selected yet. **Recommendation:** adopt **Apache-2.0** (provides explicit patent grant and contributor protection) or **MIT** (minimal permissive licensing) once both developers explicitly approve the choice.
-
+No open-source license has been selected yet (`LICENSE` is not present in the repository). Licensing will be finalized by the maintainers prior to initial public release.
