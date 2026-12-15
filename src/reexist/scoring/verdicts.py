@@ -65,13 +65,17 @@ class VerdictResolver:
         strategy = result.verdict
         decisions = (
             (
+                result.status in {InvestigationStatus.FAILED, InvestigationStatus.CANCELLED},
+                UnifiedVerdict.INVESTIGATE,
+                "Incomplete execution prevents a final strategic recommendation.",
+            ),
+            (
                 explicit_block,
                 UnifiedVerdict.PASS,
                 "A documented licensing or technical blocker prevents proceeding.",
             ),
             (
-                result.status in {InvestigationStatus.FAILED, InvestigationStatus.CANCELLED}
-                or level is ConfidenceLevel.INSUFFICIENT,
+                level is ConfidenceLevel.INSUFFICIENT,
                 UnifiedVerdict.INVESTIGATE,
                 "More reliable evidence is required to choose a strategy.",
             ),

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
+from functools import partial
 
 import httpx
 import pytest
 
-from reexist.agent import ModelProviderConfig, ModelProviderKind
+from reexist.agent import AgentOrchestrator, ModelProviderConfig, ModelProviderKind
 from reexist.beforelife import (
     BeforelifeInvestigationCancelled,
     BeforelifePipeline,
@@ -34,8 +35,10 @@ from reexist.tools.http import SharedHttpTransport
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("classify", [False, True])
-async def test_beforelife_pipeline_end_to_end_and_sqlite_persistence(tmp_path, classify) -> None:
+@pytest.mark.parametrize(("classify", "orchestrate"), [(False, False), (True, False), (True, True)])
+async def test_beforelife_pipeline_end_to_end_and_sqlite_persistence(
+    tmp_path, classify, orchestrate
+) -> None:
     """BeforelifePipeline runs BL-01..BL-08 and persists InvestigationResult to SQLite."""
 
     model_calls = 0
@@ -158,8 +161,8 @@ async def test_beforelife_pipeline_end_to_end_and_sqlite_persistence(tmp_path, c
         budget=InvestigationBudget(max_requests=30, max_candidates=5),
     )
 
-    async with open_beforelife_pipeline(
-        req,
+    factory = partial(
+        open_beforelife_pipeline,
         github_config=GitHubConfig(token=None),
         enable_web_search=False,
         http_transport=httpx.MockTransport(unified_mock),
@@ -168,17 +171,30 @@ async def test_beforelife_pipeline_end_to_end_and_sqlite_persistence(tmp_path, c
             if classify
             else None
         ),
-    ) as pipeline:
-        db = SQLiteDatabase(tmp_path / "reexist.sqlite3")
-        db.initialize()
-        repo = InvestigationRepository(db)
-        repo.create_pending(req, investigation_id="inv-pre")
-        result = await pipeline.investigate(req, repository=repo)
+    )
+    db = SQLiteDatabase(tmp_path / "reexist.sqlite3")
+    db.initialize()
+    repo = InvestigationRepository(db)
+    repo.create_pending(req, investigation_id="inv-pre")
+    try:
+        if orchestrate:
+            result = await AgentOrchestrator().investigate(req, beforelife_factory=factory)
+            repo.save_result(req, result)
+        else:
+            async with factory(req) as pipeline:
+                result = await pipeline.investigate(req, repository=repo)
+    finally:
         db.close()
 
     assert result.mode == InvestigationMode.BEFORELIFE
     assert result.status == InvestigationStatus.COMPLETED
-    assert result.verdict in {UnifiedVerdict.BUILD, UnifiedVerdict.PROTOTYPE}
+    if orchestrate:
+        assert result.score_breakdown is not None
+        assert result.opportunity_score == result.score_breakdown.weighted_total
+        assert result.opportunity_verdict is not None
+        assert result.opportunity_verdict.verdict is result.verdict
+    else:
+        assert result.verdict in {UnifiedVerdict.BUILD, UnifiedVerdict.PROTOTYPE}
     assert result.beforelife_assessment is not None
     assert result.beforelife_assessment.mvp_plan is not None
     assert len(result.evidence) >= 3

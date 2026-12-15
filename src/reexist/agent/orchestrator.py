@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 from reexist.agent.exceptions import OrchestrationError
 from reexist.agent.synthesis import CrossEvidenceSynthesizer
 from reexist.models import (
+    ConfidenceAssessment,
     ConfidenceLevel,
     ErrorSeverity,
     InvestigationError,
@@ -30,10 +31,13 @@ from reexist.models import (
     InvestigationRequest,
     InvestigationResult,
     InvestigationStatus,
+    OpportunityVerdict,
     PartialResultInfo,
+    ScoreBreakdown,
     UnifiedVerdict,
     utc_now,
 )
+from reexist.scoring import ConfidenceEvaluator, OpportunityScorer, VerdictResolver
 
 if TYPE_CHECKING:
     from reexist.afterlife import AfterlifePipeline
@@ -46,6 +50,32 @@ BeforelifeFactory = Callable[
 AfterlifeFactory = Callable[
     [InvestigationRequest], AbstractAsyncContextManager["AfterlifePipeline"]
 ]
+_CONFIDENCE_ORDER = {
+    ConfidenceLevel.INSUFFICIENT: 0,
+    ConfidenceLevel.LOW: 1,
+    ConfidenceLevel.MODERATE: 2,
+    ConfidenceLevel.HIGH: 3,
+}
+
+
+def _attach_assessment(
+    result: InvestigationResult,
+    score: ScoreBreakdown,
+    confidence: ConfidenceAssessment,
+    verdict: OpportunityVerdict,
+) -> InvestigationResult:
+    return InvestigationResult.model_validate(
+        {
+            **dict(result),
+            "score_breakdown": score,
+            "opportunity_score": score.weighted_total,
+            "confidence_assessment": confidence,
+            "confidence": confidence.level,
+            "opportunity_verdict": verdict,
+            "verdict": verdict.verdict,
+            "verdict_rationale": verdict.rationale,
+        }
+    )
 
 
 class AgentOrchestrator:
@@ -56,12 +86,12 @@ class AgentOrchestrator:
     - Per-foundation budget enforcement (each foundation gets own tracker)
     - Evidence and error aggregation for EXPLORE/COMPARE modes
     - Partial result preservation on failure or cancellation
-    - Execution metadata collection
+    - Deterministic shared scoring, confidence and verdict selection
 
     Not responsible for:
     - Creating pipeline instances (caller provides factory functions)
     - Reasoning stage execution (delegated to foundations)
-    - LLM provider selection (delegated to foundations)
+    - LLM provider selection (configured by the caller)
     - Cross-foundation internal access (enforced by import boundaries)
     """
 
@@ -89,9 +119,9 @@ class AgentOrchestrator:
         mode = request.mode
 
         if mode == InvestigationMode.BEFORELIFE:
-            return await self._route_beforelife(request, beforelife_factory)
+            return self._assess(await self._route_beforelife(request, beforelife_factory))
         if mode == InvestigationMode.AFTERLIFE:
-            return await self._route_afterlife(request, afterlife_factory)
+            return self._assess(await self._route_afterlife(request, afterlife_factory))
         if mode == InvestigationMode.EXPLORE:
             return await self._route_explore(request, beforelife_factory, afterlife_factory)
         if mode == InvestigationMode.COMPARE:
@@ -200,7 +230,9 @@ class AgentOrchestrator:
                     is_partial=True, budget_exhausted=True, incomplete_stages=["afterlife"]
                 ),
             )
-            return self._merge_results(request, beforelife, afterlife)
+            return self._assess_combined(
+                self._merge_results(request, beforelife, afterlife), beforelife, afterlife
+            )
 
         bl_task = asyncio.create_task(
             self._route_beforelife(
@@ -227,14 +259,15 @@ class AgentOrchestrator:
                 if al_task.done() and not al_task.cancelled()
                 else self._partial_result_from_cancellation(request, "AFTERLIFE")
             )
-        return self._merge_results(request, beforelife, afterlife, cancelled=cancelled)
+        merged = self._merge_results(request, beforelife, afterlife, cancelled=cancelled)
+        return self._assess_combined(merged, beforelife, afterlife)
 
     def _split_budget(
         self,
         request: InvestigationRequest,
         mode: InvestigationMode,
     ) -> InvestigationRequest:
-        """Create a copy of request with budget scaled by ratio for one foundation."""
+        """Derive the request and budget for one foundation."""
         scaled_budget = request.budget.model_copy(deep=True)
         scaled_budget.max_duration_seconds = max(1, scaled_budget.max_duration_seconds // 2)
         scaled_budget.max_requests //= 2
@@ -258,7 +291,7 @@ class AgentOrchestrator:
         errors = [error for result in results.values() for error in result.errors]
         if cancelled and not any(error.code == "INVESTIGATION_CANCELLED" for error in errors):
             errors.extend(self._partial_result_from_cancellation(request, "orchestrator").errors)
-        if cancelled:
+        if cancelled or all(r.status is InvestigationStatus.CANCELLED for r in results.values()):
             status = InvestigationStatus.CANCELLED
         elif len(completed) == 2:
             status = InvestigationStatus.COMPLETED
@@ -267,12 +300,6 @@ class AgentOrchestrator:
         else:
             status = InvestigationStatus.PARTIAL
 
-        confidence_order = {
-            ConfidenceLevel.HIGH: 3,
-            ConfidenceLevel.MODERATE: 2,
-            ConfidenceLevel.LOW: 1,
-            ConfidenceLevel.INSUFFICIENT: 0,
-        }
         merged_started_at = min(bl_result.started_at, al_result.started_at)
         evidence = {item.evidence_id: item for r in results.values() for item in r.evidence}
         verdict = bl_result.verdict or al_result.verdict
@@ -292,7 +319,7 @@ class AgentOrchestrator:
                 f"AFTERLIFE: {(al_result.verdict_rationale or 'N/A')[:950]}"
             ),
             confidence=min(
-                bl_result.confidence, al_result.confidence, key=confidence_order.__getitem__
+                bl_result.confidence, al_result.confidence, key=_CONFIDENCE_ORDER.__getitem__
             ),
             evidence=list(evidence.values()),
             errors=errors,
@@ -302,19 +329,99 @@ class AgentOrchestrator:
             beforelife_assessment=bl_result.beforelife_assessment,
             partial_info=PartialResultInfo(
                 is_partial=bool(incomplete) or cancelled,
-                completed_stages=completed,
-                incomplete_stages=incomplete,
+                completed_stages=[
+                    *completed,
+                    *(
+                        f"{name}.{stage}"
+                        for name, r in results.items()
+                        for stage in r.partial_info.completed_stages
+                    ),
+                ],
+                incomplete_stages=[
+                    *incomplete,
+                    *(
+                        f"{name}.{stage}"
+                        for name, r in results.items()
+                        for stage in r.partial_info.incomplete_stages
+                    ),
+                ],
                 reason=f"Incomplete foundations: {', '.join(incomplete)}" if incomplete else None,
                 budget_exhausted=any(r.partial_info.budget_exhausted for r in results.values()),
-            ),
-            comparison_synthesis=(
-                CrossEvidenceSynthesizer().synthesize(bl_result, al_result)
-                if request.mode is InvestigationMode.COMPARE
-                else None
             ),
             started_at=merged_started_at,
             completed_at=max(utc_now(), merged_started_at),
         )
+
+    @staticmethod
+    def _assess(result: InvestigationResult) -> InvestigationResult:
+        """Attach a consistent set of structured and top-level assessments."""
+        score = OpportunityScorer().score_opportunity(result)
+        confidence = ConfidenceEvaluator().evaluate_confidence(result)
+        verdict = VerdictResolver().resolve_verdict(result, score, confidence)
+        return _attach_assessment(result, score, confidence, verdict)
+
+    def _assess_combined(
+        self,
+        merged: InvestigationResult,
+        beforelife: InvestigationResult,
+        afterlife: InvestigationResult,
+    ) -> InvestigationResult:
+        """Compare separately scored strategies using aggregate evidence as a confidence cap."""
+        evaluator = ConfidenceEvaluator()
+        inputs = (beforelife, afterlife)
+        local_confidences = tuple(evaluator.evaluate_confidence(source) for source in inputs)
+        if merged.mode is InvestigationMode.COMPARE:
+            bl_view, al_view = (
+                source.model_copy(update={"confidence": local.level})
+                for source, local in zip(inputs, local_confidences, strict=True)
+            )
+            merged.comparison_synthesis = CrossEvidenceSynthesizer().synthesize(bl_view, al_view)
+        aggregate = evaluator.evaluate_confidence(merged)
+        candidates = []
+        scorer, resolver = OpportunityScorer(), VerdictResolver()
+        for source, local in zip(inputs, local_confidences, strict=True):
+            score = scorer.score_opportunity(source)
+            level = min(local.level, aggregate.level, key=_CONFIDENCE_ORDER.__getitem__)
+            confidence = aggregate.model_copy(
+                update={
+                    "level": level,
+                    "rationale": (
+                        f"Selected {source.mode.value.upper()} evidence: {local.rationale} "
+                        f"Combined evidence: {aggregate.rationale}"
+                    ),
+                    "missing_information": list(
+                        dict.fromkeys([*aggregate.missing_information, *local.missing_information])
+                    ),
+                }
+            )
+            context = source.model_copy(
+                update={
+                    "status": merged.status
+                    if merged.status is InvestigationStatus.CANCELLED
+                    else source.status,
+                    "mode": merged.mode
+                    if source.verdict is UnifiedVerdict.REIMAGINE
+                    else source.mode,
+                }
+            )
+            verdict = resolver.resolve_verdict(context, score, confidence)
+            preference = (
+                verdict.verdict not in {UnifiedVerdict.PASS, UnifiedVerdict.INVESTIGATE},
+                source.status in {InvestigationStatus.COMPLETED, InvestigationStatus.PARTIAL},
+                local.independent_evidence_count > 0,
+                verdict.verdict is not UnifiedVerdict.PASS,
+                score.weighted_total if score.weighted_total is not None else -1,
+            )
+            candidates.append((preference, score, confidence, verdict))
+
+        index = max(range(len(candidates)), key=lambda i: candidates[i][0])
+        _, score, confidence, verdict = candidates[index]
+        selected = inputs[index]
+        verdict.rationale = f"{selected.mode.value.upper()} assessment: {verdict.rationale}"
+        merged.feasibility = selected.feasibility or (
+            selected.beforelife_assessment.feasibility if selected.beforelife_assessment else None
+        )
+        return _attach_assessment(merged, score, confidence, verdict)
 
     def _partial_result_from_cancellation(
         self,

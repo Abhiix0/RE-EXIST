@@ -379,3 +379,17 @@ def test_high_confidence_pass_is_possible() -> None:
     assert score.long_term_usefulness_score == 35
     assert verdict.verdict is UnifiedVerdict.PASS
     assert verdict.confidence is ConfidenceLevel.HIGH
+
+
+@pytest.mark.parametrize("missing", [False, True])
+def test_unsupported_critical_claim_caps_confidence(missing: bool) -> None:
+    reliable = [_evidence(i) for i in range(5)]
+    assumption = _evidence(8, epistemic_status=ClaimEpistemicStatus.UNVERIFIED_ASSUMPTION)
+    result = _result(
+        evidence=reliable if missing else [*reliable, assumption],
+        feasibility=_feasibility(evidence_refs=[assumption.to_reference()]),
+    )
+    confidence = ConfidenceEvaluator().evaluate_confidence(result)
+    assert confidence.level is ConfidenceLevel.INSUFFICIENT
+    assert confidence.independent_evidence_count == 5
+    assert any("lack source-backed evidence" in item for item in confidence.missing_information)

@@ -29,10 +29,10 @@ Evidence merge + partial-result         [B11.04 — routing, B12 — COMPARE syn
 preservation on failure/cancellation
    │
    ▼
-Scoring, Confidence & Unified Verdict   [Planned: P06]
+Scoring, Confidence & Unified Verdict   [B13 — deterministic assessment]
    │
    ▼
-InvestigationResult ──► Dossiers (reexist.dossiers) & SQLite Memory (reexist.memory)
+InvestigationResult ──► SQLite Memory (reexist.memory), dossier rendering planned
 ```
 
 ## Implemented vs. Planned Components
@@ -50,10 +50,11 @@ InvestigationResult ──► Dossiers (reexist.dossiers) & SQLite Memory (reexi
 - Tooling & CI: `pyproject.toml`, `uv.lock`, Ruff, strict mypy, pytest, and GitHub Actions.
 - B12 adds live SDK binding over `SharedHttpTransport`, optional typed BEFORELIFE
   classification, and deterministic COMPARE synthesis. [B12 handoff](agent/B12_HANDOFF.md)
+- B13 adds a deterministic suitability rubric, independent confidence and
+  eligibility-aware verdicts to the orchestrator. [B13 handoff](agent/B13_HANDOFF.md)
 
 ### Planned (Not Yet Implemented)
 
-- **Web extraction**: `trafilatura`.
 - **Additional ecosystem coverage**: Non-Python manifest analysis.
 - **Rendering**: Dossier generation and a shared terminal renderer.
 

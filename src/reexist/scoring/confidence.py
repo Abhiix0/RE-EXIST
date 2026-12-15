@@ -1,6 +1,7 @@
 """Epistemic confidence independent of suitability."""
 
 from reexist.models import (
+    ClaimEpistemicStatus,
     ConfidenceAssessment,
     ConfidenceLevel,
     InvestigationResult,
@@ -37,7 +38,7 @@ class ConfidenceEvaluator:
         if result.partial_info.incomplete_stages:
             missing.append("One or more investigation stages are incomplete.")
 
-        refs = set()
+        refs: set[str] = set()
         if result.beforelife_assessment is not None:
             refs.update(
                 ref.evidence_id
@@ -45,9 +46,18 @@ class ConfidenceEvaluator:
             )
         if result.feasibility is not None:
             refs.update(ref.evidence_id for ref in result.feasibility.evidence_refs)
-        missing_refs = refs - {record.evidence_id for record in result.evidence}
+        support_ids = {
+            record.evidence_id
+            for record in result.evidence
+            if record.epistemic_status
+            in {
+                ClaimEpistemicStatus.VERIFIED_OBSERVATION,
+                ClaimEpistemicStatus.REASONABLE_INFERENCE,
+            }
+        }
+        missing_refs = refs - support_ids
         if missing_refs:
-            missing.append("One or more assessment references are missing from collected evidence.")
+            missing.append("One or more assessment references lack source-backed evidence.")
 
         diverse = len({record.source_type for record in reliable})
         positive = independent_records(

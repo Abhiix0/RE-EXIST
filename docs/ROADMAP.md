@@ -16,7 +16,7 @@ This roadmap aligns the Phase 00 engineering foundation with the phases defined 
 | **P03-B** | `AFTERLIFE` module (repository discovery, dormancy classification, archaeology, license, recovery) | **Completed** (A01–A16). Agent integration via `AgentOrchestrator` ready. | Abhi |
 | **P04** | Single-agent orchestration and investigation budget controls | **B11/B12 implemented**: environment configuration, shared execution, and opt-in model-assisted classification. | Developer B / Shared |
 | **P05** | Cross-lifecycle intelligence and strategy comparison (`EXPLORE`, `COMPARE`) | B12 compares foundation proposals and cross-links evidence from the same investigation. Broader cross-lifecycle discovery remains pending. | Shared |
-| **P06** | Opportunity scoring, confidence evaluation, and dossier generation | Pending | Developer B / Shared |
+| **P06** | Opportunity scoring, confidence evaluation, and dossier generation | **B13 implemented**: deterministic rubric, confidence, and verdicts across all orchestrator modes. Dossier rendering is pending (B16). | Developer B / Shared |
 | **P07** | Full `reexist` CLI, local SQLite persistence, and user feedback loop | AFTERLIFE CLI and storage implemented. Shared CLI remains pending. | Abhi |
 | **P08** | Security hardening and real-world evaluation suite | A15 standalone checks complete. Shared and extended live checks pending. | Shared |
 | **P09** | Final documentation, license selection, packaging, and initial release | Pending | Shared / Abhi |

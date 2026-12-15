@@ -40,21 +40,22 @@ RE:EXIST is **one product, one repository, and one reasoning agent** composed of
 
 | Foundation | Mission | Core Scope | Status |
 |---|---|---|---|
-| **BEFORELIFE** | Discover what deserves to exist | Problem discovery from public communities, cross-source clustering and deduplication, demand validation, alternative/gap analysis, adversarial validation, technical feasibility, and MVP scoping. | Architecture & contracts implemented; discovery adapters planned |
-| **AFTERLIFE** | Recover what deserves to return | Dormant repository discovery, dormancy classification, historical & surviving-demand analysis, read-only technical archaeology, license eligibility, and recovery roadmaps. | Read-only GitHub client implemented; analyzers planned |
+| **BEFORELIFE** | Discover what deserves to exist | Problem discovery from public communities, cross-source clustering and deduplication, demand validation, alternative/gap analysis, adversarial validation, technical feasibility, and MVP scoping. | Standalone pipeline with opt-in model classification |
+| **AFTERLIFE** | Recover what deserves to return | Dormant repository discovery, dormancy classification, historical & surviving-demand analysis, read-only technical archaeology, license eligibility, and recovery roadmaps. | Standalone pipeline and CLI |
 
 A shared cross-lifecycle intelligence layer compares creation, revival, modernization, and extension strategies using verifiable, source-traceable evidence.
 
-## Current Status (Phase 00: Shared Engineering Foundation)
+## Current Status
 
 | Area | Status | Notes |
 |---|---|---|
 | Package layout (`src/reexist/`) | **Implemented** | 12 module boundaries established under `src` layout |
 | Shared data contracts (`reexist.models`) | **Implemented (Provisional)** | Pydantic v2 models and enums; pending joint approval |
 | Engineering tooling & CI | **Implemented** | `uv`, Hatchling, Ruff, mypy (`strict`), pytest, GitHub Actions |
-| CLI entrypoint (`reexist`) | **Stub only** | Prints foundation version; full CLI scheduled for Phase P07 |
-| Investigation engines (`beforelife`, `afterlife`, `agent`) | **Planned** | Not yet implemented |
-| Provider integrations, SQLite memory, scoring, dossiers | **Planned** | Not yet implemented |
+| CLI entrypoint (`reexist`) | **Implemented for AFTERLIFE** | Discovery, investigation and local history |
+| Shared investigation API | **Implemented** | Four orchestrator modes, optional model execution, COMPARE synthesis and deterministic assessment. [Architecture](docs/ARCHITECTURE.md) |
+| Local SQLite memory | **Implemented** | Persists investigation results and evidence |
+| Shared CLI and dossier rendering | **Planned** | See the [roadmap](docs/ROADMAP.md) |
 
 ## Local Development Setup
 

@@ -3,6 +3,10 @@
 **Branch:** `feat/beforelife-engine`
 **Status:** Standalone BEFORELIFE engine (B01–B10) complete; stopped at **Merge Gate B10** prior to B11 (`feat/shared-agent`).
 
+For current opt-in model classification and shared scoring, see
+[B12](../agent/B12_HANDOFF.md) and [B13](../agent/B13_HANDOFF.md). The
+standalone investigation and persistence interfaces below remain supported.
+
 ---
 
 ## 1. Public Interfaces

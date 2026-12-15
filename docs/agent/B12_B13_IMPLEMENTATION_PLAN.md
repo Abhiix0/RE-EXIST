@@ -1,14 +1,16 @@
 # B12 & B13 Implementation Plan
 
 **Branch:** `feat/shared-agent`
-**Status:** Authoritative specification for B12 (LLM-assisted extraction) and B13 (scoring engine)
+**Status:** Historical implementation plan with an audited requirement map.
 **Prerequisites:** B11.01–B11.05 complete (commit `fba04f8`), 417 tests passing
 
 ## Implementation audit
 
 The PRD, shared contracts and handoffs take precedence over speculative field
 names and implementation sketches below. Checkpoint counts are planning
-estimates. The B12 and B13 handoffs record current verification.
+estimates. The checklists below capture the original proposed gates. See the
+[B12 handoff](B12_HANDOFF.md) and [B13 handoff](B13_HANDOFF.md) for the current
+implementation and test paths.
 
 | Requirement | Audited implementation |
 |---|---|
