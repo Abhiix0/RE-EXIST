@@ -43,6 +43,7 @@ class HttpStatusError(HttpTransportError):
         *,
         status_code: int,
         retryable: bool = False,
+        retry_after_seconds: float | None = None,
     ) -> None:
         super().__init__(
             message,
@@ -50,6 +51,7 @@ class HttpStatusError(HttpTransportError):
             status_code=status_code,
             retryable=retryable,
         )
+        self.retry_after_seconds = retry_after_seconds
 
 
 class HttpRedirectError(HttpTransportError):

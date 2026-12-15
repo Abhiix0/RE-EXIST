@@ -17,7 +17,12 @@ from reexist.agent.model_factory import (
 )
 from reexist.agent.runtime import ModelExecutionResult
 from reexist.tools.budget import RequestBudgetExhaustedError
-from reexist.tools.http import HttpTimeoutError, HttpTransportConfig, HttpTransportError
+from reexist.tools.http import (
+    HttpStatusError,
+    HttpTimeoutError,
+    HttpTransportConfig,
+    HttpTransportError,
+)
 from reexist.tools.http.transport import SharedHttpTransport
 
 if TYPE_CHECKING:
@@ -115,6 +120,11 @@ class PydanticAIModelExecutor:
                             "Model HTTP request failed.",
                             code=cause.code,
                             retryable=cause.retryable,
+                            retry_after_seconds=(
+                                cause.retry_after_seconds
+                                if isinstance(cause, HttpStatusError)
+                                else None
+                            ),
                         ) from None
                     cause = cause.__cause__
                 raise ModelExecutionError("Model execution failed.") from None

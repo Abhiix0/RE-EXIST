@@ -118,7 +118,8 @@ def create_pydantic_ai_model(
 
         from openai import AsyncOpenAI
         from pydantic_ai.models.openai import OpenAIChatModel
-        from pydantic_ai.providers.openai import OpenAIProvider
+        from pydantic_ai.providers.ollama import OllamaProvider
+        from pydantic_ai.providers.openai_compatible import OpenAICompatibleProvider
 
         if not isinstance(http_client, httpx2.AsyncClient):
             raise AgentProviderError("OpenAI-compatible providers require an HTTPX2 client.")
@@ -128,9 +129,12 @@ def create_pydantic_ai_model(
             http_client=http_client,
             max_retries=0,
         )
-        return OpenAIChatModel(
-            provider.model_name, provider=OpenAIProvider(openai_client=client_openai)
+        chat_provider = (
+            OllamaProvider(openai_client=client_openai)
+            if provider.kind is ModelProviderKind.OLLAMA
+            else OpenAICompatibleProvider("openai-compatible", openai_client=client_openai)
         )
+        return OpenAIChatModel(provider.model_name, provider=chat_provider)
     except ImportError:
         extra = "groq" if provider.kind is ModelProviderKind.GROQ else "openai"
         raise AgentProviderError(

@@ -324,6 +324,9 @@ class SharedHttpTransport:
                     f"HTTP {response.status_code} response from {safe_url}.",
                     status_code=response.status_code,
                     retryable=retry_policy.is_retryable_status(response.status_code),
+                    retry_after_seconds=retry_policy.parse_retry_after(
+                        response.headers.get("retry-after"), now_ts=self._clock_fn()
+                    ),
                 )
 
             return response

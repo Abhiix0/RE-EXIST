@@ -56,30 +56,39 @@ def _completion(text: str = "model output") -> dict[str, object]:
 
 
 @pytest.mark.parametrize(
-    ("kind", "url", "auth"),
+    ("kind", "url", "auth", "token_field"),
     [
-        (ModelProviderKind.OLLAMA, "http://localhost:11434/v1/chat/completions", "ollama"),
+        (
+            ModelProviderKind.OLLAMA,
+            "http://localhost:11434/v1/chat/completions",
+            "ollama",
+            "max_tokens",
+        ),
         (
             ModelProviderKind.GROQ,
             "https://api.groq.com/openai/v1/chat/completions",
             "fixture-credential",
+            "max_tokens",
         ),
         (
             ModelProviderKind.OPENAI_COMPATIBLE,
             "https://gateway.example/v1/chat/completions",
             "fixture-credential",
+            "max_completion_tokens",
         ),
     ],
 )
 async def test_live_runtime_uses_shared_http_and_accounts_once(
-    kind: ModelProviderKind, url: str, auth: str
+    kind: ModelProviderKind, url: str, auth: str, token_field: str
 ) -> None:
     tracker = RequestBudgetTracker(1)
+    payloads: list[dict[str, object]] = []
 
     def wire(request: httpx.Request) -> httpx.Response:
         assert str(request.url) == url
         assert request.headers["authorization"] == f"Bearer {auth}"
         assert "untrusted data" in request.content.decode()
+        payloads.append(json.loads(request.content))
         return httpx.Response(200, json=_completion())
 
     async with SharedHttpTransport(
@@ -93,6 +102,7 @@ async def test_live_runtime_uses_shared_http_and_accounts_once(
         with pytest.raises(ModelBudgetExhaustedError):
             await runtime.run_task("extract", "blocked")
         assert runtime.execution_log[-1].attempts == 0
+    assert [payload[token_field] for payload in payloads] == [2048]
 
 
 async def test_test_provider_selects_deterministic_executor() -> None:
@@ -206,6 +216,58 @@ async def test_transport_passes_decoded_response_to_sdk() -> None:
     ) as shared:
         runtime = AgentRuntime(_provider(), http_transport=shared, max_tokens=15)
         assert (await runtime.run_task("extract", "fixture")).text == "model output"
+        with pytest.raises(ModelBudgetExhaustedError):
+            await runtime.run_task("extract", "fixture")
+    assert tracker.requests_used == 1
+
+
+@pytest.mark.parametrize(
+    ("retry_after", "delays", "expected_calls"), [("2", [2.0], 2), ("30", [], 1)]
+)
+async def test_runtime_respects_provider_retry_after(retry_after, delays, expected_calls) -> None:
+    tracker = RequestBudgetTracker(3)
+    observed_delays = []
+    calls = 0
+
+    async def sleep(delay: float) -> None:
+        observed_delays.append(delay)
+
+    def wire(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(429, headers={"retry-after": retry_after})
+        return httpx.Response(200, json=_completion())
+
+    async with SharedHttpTransport(
+        http_transport=httpx.MockTransport(wire), budget_tracker=tracker
+    ) as shared:
+        runtime = AgentRuntime(_provider(), http_transport=shared, sleep=sleep)
+        if expected_calls == 1:
+            with pytest.raises(AgentRuntimeError) as caught:
+                await runtime.run_task("extract", "fixture")
+            assert caught.value.retryable
+        else:
+            assert (await runtime.run_task("extract", "fixture")).attempts == 2
+    assert observed_delays == delays
+    assert calls == tracker.requests_used == expected_calls
+
+
+async def test_provider_token_overrun_is_recorded_and_blocks_next_task() -> None:
+    tracker = RequestBudgetTracker(2)
+
+    def wire(request: httpx.Request) -> httpx.Response:
+        assert json.loads(request.content)["max_tokens"] == 10
+        return httpx.Response(200, json=_completion())
+
+    async with SharedHttpTransport(
+        http_transport=httpx.MockTransport(wire), budget_tracker=tracker
+    ) as shared:
+        runtime = AgentRuntime(_provider(), http_transport=shared, max_tokens=10)
+        with pytest.raises(ModelBudgetExhaustedError, match="Reported model usage"):
+            await runtime.run_task("extract", "fixture")
+        assert runtime.execution_log[-1].tokens_in == 12
+        assert runtime.tokens_used == 15
         with pytest.raises(ModelBudgetExhaustedError):
             await runtime.run_task("extract", "fixture")
     assert tracker.requests_used == 1

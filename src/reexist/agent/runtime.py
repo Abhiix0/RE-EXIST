@@ -20,6 +20,7 @@ from pydantic import AwareDatetime, Field
 
 from reexist.agent.config import ModelProviderKind
 from reexist.agent.exceptions import (
+    AgentProviderError,
     AgentRuntimeError,
     ModelBudgetExhaustedError,
     ModelExecutionError,
@@ -346,8 +347,13 @@ class AgentRuntime:
                         retryable=True,
                     ) from exc
                 except ModelExecutionError as exc:
-                    if exc.retryable and attempts <= self._max_retries:
-                        await self._sleep(self._retry_delay(attempts))
+                    delay = max(self._retry_delay(attempts), exc.retry_after_seconds or 0)
+                    if (
+                        exc.retryable
+                        and attempts <= self._max_retries
+                        and delay <= MAX_RETRY_DELAY_SECONDS
+                    ):
+                        await self._sleep(delay)
                         continue
                     raise AgentRuntimeError(
                         f"Model task '{task}' failed on provider "
@@ -385,6 +391,9 @@ class AgentRuntime:
             raise
         except ModelBudgetExhaustedError as exc:
             _record(ModelExecutionOutcome.BUDGET_EXHAUSTED, exc.code, tokens_in, tokens_out)
+            raise
+        except AgentProviderError as exc:
+            _record(ModelExecutionOutcome.FAILED, exc.code, 0, 0)
             raise
         except AgentRuntimeError as exc:
             record_outcome = (
