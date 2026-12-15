@@ -1,0 +1,86 @@
+"""Epistemic confidence independent of suitability."""
+
+from reexist.models import (
+    ConfidenceAssessment,
+    ConfidenceLevel,
+    InvestigationResult,
+    InvestigationStatus,
+)
+from reexist.scoring.evidence import independent_records, reliable_observation
+
+
+class ConfidenceEvaluator:
+    """Assess provenance, adequacy and contradictions according to PRD section 15."""
+
+    def evaluate_confidence(self, result: InvestigationResult) -> ConfidenceAssessment:
+        independent = independent_records(result.evidence)
+        reliable = [record for record in independent if reliable_observation(record)]
+        contradictions = independent_records(
+            item for item in result.evidence if item.is_contradictory
+        )
+        if result.comparison_synthesis and result.comparison_synthesis.contradictory_evidence:
+            disputed = {
+                ref.evidence_id for ref in result.comparison_synthesis.contradictory_evidence
+            }
+            # If the merge identifies a dispute with no individually flagged
+            # item, retain that uncertainty as one unresolved conflict.
+            contradiction_count = max(len(contradictions), int(bool(disputed)))
+        else:
+            contradiction_count = len(contradictions)
+        missing = list(result.unknowns)
+        if result.feasibility is not None:
+            missing.extend(result.feasibility.unknown_factors)
+        if result.comparison_synthesis is not None:
+            missing.extend(result.comparison_synthesis.uncertainties)
+        if result.status is not InvestigationStatus.COMPLETED:
+            missing.append(f"Investigation status is {result.status.value}.")
+        if result.partial_info.incomplete_stages:
+            missing.append("One or more investigation stages are incomplete.")
+
+        refs = set()
+        if result.beforelife_assessment is not None:
+            refs.update(
+                ref.evidence_id
+                for ref in result.beforelife_assessment.demand.supporting_evidence_refs
+            )
+        if result.feasibility is not None:
+            refs.update(ref.evidence_id for ref in result.feasibility.evidence_refs)
+        missing_refs = refs - {record.evidence_id for record in result.evidence}
+        if missing_refs:
+            missing.append("One or more assessment references are missing from collected evidence.")
+
+        diverse = len({record.source_type for record in reliable})
+        positive = independent_records(
+            item for item in result.evidence if not item.is_contradictory
+        )
+        if not independent:
+            level = ConfidenceLevel.INSUFFICIENT
+            reason = "No independent observation or source-backed inference is available."
+            missing.append("Source-backed evidence is required.")
+        elif missing_refs or (contradiction_count >= 2 and positive):
+            level = ConfidenceLevel.INSUFFICIENT
+            reason = "Missing assessment sources or unresolved conflicts prevent a recommendation."
+        elif contradiction_count and positive:
+            level = ConfidenceLevel.LOW
+            reason = "Independent evidence conflicts or requires reconciliation."
+        elif len(reliable) >= 5 and diverse >= 2 and not missing:
+            level = ConfidenceLevel.HIGH
+            reason = (
+                "Multiple source types and reliable independent observations corroborate findings."
+            )
+        elif len(reliable) >= 2:
+            level = ConfidenceLevel.MODERATE
+            reason = "Relevant reliable observations exist with limited coverage or open questions."
+        else:
+            level = ConfidenceLevel.LOW
+            reason = "The available evidence is limited, indirect, or has low source reliability."
+        return ConfidenceAssessment(
+            level=level,
+            source_reliability_summary=(
+                f"{len(reliable)} reliable independent observations across {diverse} source types."
+            ),
+            independent_evidence_count=len(independent),
+            contradiction_count=contradiction_count,
+            missing_information=list(dict.fromkeys(missing)),
+            rationale=reason,
+        )
