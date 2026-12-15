@@ -11,14 +11,14 @@ requires-python = ">=3.12"
 dependencies = [
     "ddgs>=9.16.1",
     "httpx>=0.28,<1.0",
+    "httpx2>=2.3,<3.0",
+    "pydantic-ai-slim[groq,openai]>=2.80,<3.0",
     "pydantic>=2.10,<3.0",
     "trafilatura>=1.8.0",
 ]
 # Proposed runtime dependencies (deferred until corresponding phases):
-# - pydantic-ai-slim (single-agent orchestration; provider extras only, B11.02)
 # - typer (CLI framework)
 # - rich (terminal formatting and dossiers)
-# - trafilatura (web content extraction)
 # - tree-sitter (static analysis beyond Python AST)
 
 [project.scripts]

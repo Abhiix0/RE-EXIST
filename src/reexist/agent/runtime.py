@@ -2,8 +2,7 @@
 
 The runtime is provider-agnostic: it executes typed model tasks through an
 injectable ``ModelExecutor`` protocol. The deterministic ``MockModelExecutor``
-keeps unit and integration suites fully offline; binding real model clients is
-deferred to the LLM-assisted extraction stage. Request accounting reuses the
+keeps unit and integration suites fully offline. Request accounting reuses the
 shared ``RequestBudgetTracker`` (component ``llm.<provider>``); token accounting
 is a runtime-owned budget dimension with no pre-existing shared implementation.
 """
@@ -15,18 +14,23 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from time import monotonic
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from pydantic import AwareDatetime, Field
 
+from reexist.agent.config import ModelProviderKind
 from reexist.agent.exceptions import (
+    AgentProviderError,
     AgentRuntimeError,
     ModelBudgetExhaustedError,
     ModelExecutionError,
 )
 from reexist.agent.providers import ModelProvider
-from reexist.models import ReexistBaseModel, utc_now
+from reexist.models import InvestigationBudget, ReexistBaseModel, utc_now
 from reexist.tools.budget import RequestBudgetExhaustedError, RequestBudgetTracker
+
+if TYPE_CHECKING:
+    from reexist.tools.http import SharedHttpTransport
 
 ExecutionClock = Callable[[], float]
 SleepFn = Callable[[float], Awaitable[None]]
@@ -168,17 +172,17 @@ class AgentRuntime:
     - Cancellation propagates untouched after the attempt is recorded.
     - Request-budget and token-budget exhaustion fail immediately without
       invoking the executor.
-    - Every attempt consumes one request-budget unit under component
-      ``llm.<provider>``, so retries, timeouts, and failed attempts are all
-      accounted and never double counted.
+    - The shared HTTP transport charges production requests. For injected
+      offline executors the runtime accounts for each invocation directly.
     """
 
     def __init__(
         self,
         provider: ModelProvider,
-        executor: ModelExecutor,
+        executor: ModelExecutor | None = None,
         *,
         request_tracker: RequestBudgetTracker | None = None,
+        http_transport: SharedHttpTransport | None = None,
         max_tokens: int | None = None,
         timeout_seconds: float | None = None,
         max_retries: int | None = None,
@@ -187,6 +191,40 @@ class AgentRuntime:
     ) -> None:
         if max_tokens is not None and max_tokens < 0:
             raise ValueError("max_tokens must be >= 0 when provided.")
+        from reexist.agent.model_executor import PydanticAIModelExecutor
+
+        if http_transport is not None:
+            if executor is not None or provider.kind is ModelProviderKind.TEST:
+                raise ValueError("An injected HTTP transport requires the default live executor.")
+            if http_transport.budget_tracker is None:
+                raise ValueError("A model transport must have a request tracker.")
+            if request_tracker is not None and http_transport.budget_tracker is not request_tracker:
+                raise ValueError("Model transport and runtime must use the same request tracker.")
+            request_tracker = http_transport.budget_tracker
+
+        if executor is None:
+            if provider.kind is ModelProviderKind.TEST:
+                executor = MockModelExecutor()
+            else:
+                defaults = InvestigationBudget()
+                if request_tracker is None:
+                    request_tracker = RequestBudgetTracker.from_investigation_budget(defaults)
+                executor = PydanticAIModelExecutor(
+                    provider, request_tracker=request_tracker, http_transport=http_transport
+                )
+                if max_tokens is None:
+                    max_tokens = defaults.max_tokens
+
+        self._run_lock: asyncio.Lock | None = None
+        if isinstance(executor, PydanticAIModelExecutor):
+            if executor.provider is not provider:
+                raise ValueError("Model executor and runtime must use the same provider.")
+            if request_tracker is not None and executor.request_tracker is not request_tracker:
+                raise ValueError("Model executor and runtime must use the same request tracker.")
+            request_tracker = executor.request_tracker
+            if max_tokens is None:
+                max_tokens = InvestigationBudget().max_tokens
+            self._run_lock = asyncio.Lock()
         self._provider = provider
         self._executor = executor
         self._request_tracker = request_tracker
@@ -229,10 +267,20 @@ class AgentRuntime:
 
     async def run_task(self, task: str, prompt: str) -> ModelTaskResult:
         """Execute one model task under budget, retry, timeout, and cancel rules."""
+        if self._run_lock is not None:
+            async with self._run_lock:
+                return await self._run_task(task, prompt)
+        return await self._run_task(task, prompt)
+
+    async def _run_task(self, task: str, prompt: str) -> ModelTaskResult:
+        from reexist.agent.model_executor import PydanticAIModelExecutor
+
         component = f"llm.{self._provider.kind.value}"
         attempts = 0
         outcome = ModelExecutionOutcome.FAILED
+        tokens_in = tokens_out = 0
         started = self._clock()
+        production = isinstance(self._executor, PydanticAIModelExecutor)
 
         def _record(
             record_outcome: ModelExecutionOutcome,
@@ -269,7 +317,7 @@ class AgentRuntime:
 
             while True:
                 attempts += 1
-                if self._request_tracker is not None:
+                if self._request_tracker is not None and not production:
                     try:
                         await self._request_tracker.consume(component=component)
                     except RequestBudgetExhaustedError as exc:
@@ -279,7 +327,15 @@ class AgentRuntime:
 
                 try:
                     async with asyncio.timeout(self._timeout_seconds):
-                        execution = await self._executor.execute(prompt, task=task)
+                        if isinstance(self._executor, PydanticAIModelExecutor):
+                            assert self._max_tokens is not None
+                            execution = await self._executor.execute_bounded(
+                                prompt,
+                                task=task,
+                                max_output_tokens=min(2048, self._max_tokens - self._tokens_used),
+                            )
+                        else:
+                            execution = await self._executor.execute(prompt, task=task)
                 except TimeoutError as exc:
                     if attempts <= self._max_retries:
                         await self._sleep(self._retry_delay(attempts))
@@ -291,8 +347,13 @@ class AgentRuntime:
                         retryable=True,
                     ) from exc
                 except ModelExecutionError as exc:
-                    if exc.retryable and attempts <= self._max_retries:
-                        await self._sleep(self._retry_delay(attempts))
+                    delay = max(self._retry_delay(attempts), exc.retry_after_seconds or 0)
+                    if (
+                        exc.retryable
+                        and attempts <= self._max_retries
+                        and delay <= MAX_RETRY_DELAY_SECONDS
+                    ):
+                        await self._sleep(delay)
                         continue
                     raise AgentRuntimeError(
                         f"Model task '{task}' failed on provider "
@@ -302,7 +363,16 @@ class AgentRuntime:
                         retryable=exc.retryable,
                     ) from exc
 
-                self._tokens_used += execution.tokens_in + execution.tokens_out
+                tokens_in, tokens_out = execution.tokens_in, execution.tokens_out
+                self._tokens_used += tokens_in + tokens_out
+                if (
+                    production
+                    and self._max_tokens is not None
+                    and self._tokens_used > self._max_tokens
+                ):
+                    raise ModelBudgetExhaustedError(
+                        "Reported model usage exceeded the token budget."
+                    )
                 outcome = ModelExecutionOutcome.SUCCEEDED
                 _record(outcome, None, execution.tokens_in, execution.tokens_out)
                 return ModelTaskResult(
@@ -320,7 +390,10 @@ class AgentRuntime:
             _record(ModelExecutionOutcome.CANCELLED, "TASK_CANCELLED", 0, 0)
             raise
         except ModelBudgetExhaustedError as exc:
-            _record(ModelExecutionOutcome.BUDGET_EXHAUSTED, exc.code, 0, 0)
+            _record(ModelExecutionOutcome.BUDGET_EXHAUSTED, exc.code, tokens_in, tokens_out)
+            raise
+        except AgentProviderError as exc:
+            _record(ModelExecutionOutcome.FAILED, exc.code, 0, 0)
             raise
         except AgentRuntimeError as exc:
             record_outcome = (

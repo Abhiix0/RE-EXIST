@@ -62,9 +62,11 @@ class ModelExecutionError(AgentError):
         *,
         retryable: bool = False,
         code: str = "MODEL_EXECUTION_FAILED",
+        retry_after_seconds: float | None = None,
     ) -> None:
         super().__init__(message, code=code)
         self.retryable = retryable
+        self.retry_after_seconds = retry_after_seconds
 
 
 class AgentRuntimeError(AgentError):

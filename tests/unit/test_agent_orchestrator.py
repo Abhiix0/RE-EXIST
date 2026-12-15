@@ -127,7 +127,8 @@ async def test_orchestrator_routes_beforelife_mode():
 
     assert result.mode == InvestigationMode.BEFORELIFE
     assert result.status == InvestigationStatus.COMPLETED
-    assert result.verdict == UnifiedVerdict.BUILD
+    assert result.verdict == UnifiedVerdict.INVESTIGATE
+    assert result.opportunity_score is None
     assert "BEFORELIFE completed" in result.summary
 
 
@@ -149,7 +150,8 @@ async def test_orchestrator_routes_afterlife_mode():
 
     assert result.mode == InvestigationMode.AFTERLIFE
     assert result.status == InvestigationStatus.COMPLETED
-    assert result.verdict == UnifiedVerdict.REVIVE
+    assert result.verdict == UnifiedVerdict.INVESTIGATE
+    assert result.opportunity_score is None
     assert "AFTERLIFE completed" in result.summary
 
 
@@ -172,7 +174,8 @@ async def test_orchestrator_explore_mode_runs_both_foundations():
     assert result.status == InvestigationStatus.COMPLETED
     assert "BEFORELIFE" in result.summary
     assert "AFTERLIFE" in result.summary
-    assert result.verdict in {UnifiedVerdict.BUILD, UnifiedVerdict.REVIVE}
+    assert result.verdict == UnifiedVerdict.INVESTIGATE
+    assert result.opportunity_score is None
 
 
 @pytest.mark.asyncio
@@ -194,6 +197,9 @@ async def test_orchestrator_compare_mode_runs_both_foundations():
     assert result.status == InvestigationStatus.COMPLETED
     assert "BEFORELIFE" in result.summary
     assert "AFTERLIFE" in result.summary
+    assert result.comparison_synthesis is not None
+    assert result.comparison_synthesis.beforelife_verdict is UnifiedVerdict.BUILD
+    assert result.comparison_synthesis.afterlife_verdict is UnifiedVerdict.REVIVE
 
 
 @pytest.mark.asyncio
@@ -282,7 +288,8 @@ async def test_orchestrator_preserves_partial_result_on_single_failure():
     assert result.partial_info.is_partial
     assert "AFTERLIFE" in (result.partial_info.reason or "")
     assert any("afterlife" in err.component for err in result.errors)
-    assert result.verdict == UnifiedVerdict.BUILD
+    assert result.verdict == UnifiedVerdict.INVESTIGATE
+    assert result.opportunity_score is None
 
 
 @pytest.mark.asyncio
@@ -393,8 +400,8 @@ async def test_orchestrator_handles_cancellation_gracefully():
 
 
 @pytest.mark.asyncio
-async def test_orchestrator_merges_confidence_levels_in_explore():
-    """EXPLORE mode merges confidence using epistemic ordering, not string order."""
+async def test_orchestrator_requires_evidence_for_confidence_in_explore():
+    """Provisional strategy confidence does not replace source evidence."""
     orchestrator = AgentOrchestrator()
     request = InvestigationRequest(
         mode=InvestigationMode.EXPLORE,
@@ -407,7 +414,9 @@ async def test_orchestrator_merges_confidence_levels_in_explore():
         afterlife_factory=mock_afterlife_factory,  # MODERATE confidence
     )
 
-    assert result.confidence == ConfidenceLevel.MODERATE
+    assert result.confidence == ConfidenceLevel.INSUFFICIENT
+    assert result.confidence_assessment is not None
+    assert result.confidence_assessment.independent_evidence_count == 0
 
 
 @pytest.mark.asyncio

@@ -91,6 +91,17 @@ class PartialResultInfo(ReexistBaseModel):
     budget_exhausted: bool = Field(default=False)
 
 
+class ComparisonSynthesis(ReexistBaseModel):
+    """Provisional strategy comparison with traceable unresolved claims."""
+
+    rationale: str = Field(min_length=1, max_length=2000)
+    beforelife_verdict: UnifiedVerdict | None = None
+    afterlife_verdict: UnifiedVerdict | None = None
+    contradictory_evidence: list[EvidenceReference] = Field(default_factory=list)
+    shared_evidence: list[EvidenceReference] = Field(default_factory=list)
+    uncertainties: list[str] = Field(default_factory=list)
+
+
 class InvestigationResult(ReexistBaseModel):
     """Unified output contract produced by BEFORELIFE and AFTERLIFE workflows."""
 
@@ -118,6 +129,7 @@ class InvestigationResult(ReexistBaseModel):
     score_breakdown: ScoreBreakdown | None = Field(default=None)
     confidence_assessment: ConfidenceAssessment | None = Field(default=None)
     opportunity_verdict: OpportunityVerdict | None = Field(default=None)
+    comparison_synthesis: ComparisonSynthesis | None = Field(default=None)
     started_at: AwareDatetime = Field(default_factory=utc_now)
     completed_at: AwareDatetime | None = Field(default=None)
 

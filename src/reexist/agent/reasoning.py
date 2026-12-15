@@ -82,6 +82,9 @@ class ReasoningResult[OutputT: BaseModel](BaseModel):
     fallback_occurred: bool = Field(default=False)
     """True if deterministic runner delegated to model or model runner used fallback logic."""
 
+    fallback_error_code: str | None = Field(default=None, max_length=100)
+    """Structured reason for a deterministic fallback, when one occurred."""
+
 
 class ReasoningStage[InputT: BaseModel, OutputT: BaseModel](Protocol):
     """Protocol for reasoning stage executors supporting deterministic and model-assisted modes.
@@ -145,6 +148,8 @@ class UntrustedTextSanitizer:
             re.IGNORECASE,
         ),
         re.compile(r"Bearer\s+[\w\-\.]+", re.IGNORECASE),
+        re.compile(r"\b(?:sk-|gsk_|gh[pousr]_|github_pat_)[\w-]{16,}\b"),
+        re.compile(r"https?://[^\s/@]+:[^\s/@]+@", re.IGNORECASE),
     ]
 
     @staticmethod
@@ -158,12 +163,15 @@ class UntrustedTextSanitizer:
         Returns:
             Sanitized text safe for inclusion in model prompts.
         """
-        sanitized = text.strip()
+        sanitized = UntrustedTextSanitizer.redact_secrets(text.strip())
 
         # Remove prompt injection patterns
         for pattern in UntrustedTextSanitizer._PROMPT_INJECTION_PATTERNS:
             sanitized = pattern.sub("[REDACTED_INJECTION_PATTERN]", sanitized)
 
+        sanitized = re.sub(
+            r"(?i)(?:\b[a-z]:[\\/]|/(?:home|Users)/)[^\s\"<>]+", "[LOCAL_PATH]", sanitized
+        )
         # Truncate to prevent context stuffing
         if len(sanitized) > max_length:
             sanitized = sanitized[:max_length] + "... [TRUNCATED]"

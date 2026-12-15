@@ -23,6 +23,10 @@ class ModelProvider(Protocol):
     """Contract the shared agent runtime uses to reference a configured model."""
 
     @property
+    def config(self) -> ModelProviderConfig:
+        """Validated configuration backing this provider."""
+
+    @property
     def kind(self) -> ModelProviderKind:
         """Provider category identifier."""
 

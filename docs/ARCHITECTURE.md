@@ -19,24 +19,20 @@ ReexistSettings.from_env()              [B11.05 — env config, paid-provider ga
    ▼
 AgentOrchestrator.investigate()         [B11.04 — mode routing, budget splitting]
    ├──► BEFORELIFE (reexist.beforelife) [B01–B10 — discovery, clustering, MVP, pipeline]
+   │      Optional B12 classification via AgentRuntime and SharedHttpTransport
    │      BeforelifePipeline.investigate(request) → InvestigationResult
    └──► AFTERLIFE (reexist.afterlife)   [A01–A16 — dormancy, archaeology, recovery, pipeline]
           AfterlifePipeline.investigate(request)  → InvestigationResult
    │
    ▼
-Evidence merge + partial-result         [B11.04 — EXPLORE/COMPARE merge logic]
+Evidence merge + partial-result         [B11.04 — routing, B12 — COMPARE synthesis]
 preservation on failure/cancellation
    │
    ▼
-(LLM-assisted reasoning)                [B12 — model-assisted extraction, deferred]
-AgentRuntime.run_task()                 [B11.02 — budget, retry, timeout, cancel]
-DeterministicReasoningStage             [B11.03 — typed tasks, epistemic tagging]
+Scoring, Confidence & Unified Verdict   [B13 — deterministic assessment]
    │
    ▼
-Scoring, Confidence & Unified Verdict   [Planned: P06]
-   │
-   ▼
-InvestigationResult ──► Dossiers (reexist.dossiers) & SQLite Memory (reexist.memory)
+InvestigationResult ──► SQLite Memory (reexist.memory), dossier rendering planned
 ```
 
 ## Implemented vs. Planned Components
@@ -52,14 +48,13 @@ InvestigationResult ──► Dossiers (reexist.dossiers) & SQLite Memory (reexi
 - `src/reexist/beforelife/`: Complete BEFORELIFE investigation engine (B01–B10): problem discovery, clustering, demand validation, alternatives analysis, feasibility, MVP planning, and `BeforelifePipeline.investigate()`.
 - `src/reexist/cli/`: `reexist` CLI (`afterlife inspect`, `afterlife investigate`, `afterlife discover`, `history list/show/evidence/export/delete`).
 - Tooling & CI: `pyproject.toml`, `uv.lock`, Ruff, strict mypy, pytest, and GitHub Actions.
+- B12 adds live SDK binding over `SharedHttpTransport`, optional typed BEFORELIFE
+  classification, and deterministic COMPARE synthesis. [B12 handoff](agent/B12_HANDOFF.md)
+- B13 adds a deterministic suitability rubric, independent confidence and
+  eligibility-aware verdicts to the orchestrator. [B13 handoff](agent/B13_HANDOFF.md)
 
 ### Planned (Not Yet Implemented)
 
-- **LLM model binding**: `pydantic-ai-slim` with only the extras required by the configured provider kinds. The offline `MockModelExecutor` works without any provider SDK. Planned for B12 (LLM-assisted extraction).
-- **Model-assisted reasoning stages**: `execute_model_assisted` on `DeterministicReasoningStage` subclasses. Default raises `MODEL_ASSISTED_NOT_SUPPORTED`; B12 will override for extraction tasks.
-- **COMPARE cross-evidence synthesis**: orchestrator currently delegates to the EXPLORE merge path. Cross-evidence synthesis deferred to B12.
-- **Model API traffic through `SharedHttpTransport`**: the runtime's `MockModelExecutor` uses no HTTP; routing real executors through the shared transport is a B12 integration item.
-- **Web extraction**: `trafilatura`.
 - **Additional ecosystem coverage**: Non-Python manifest analysis.
 - **Rendering**: Dossier generation and a shared terminal renderer.
 

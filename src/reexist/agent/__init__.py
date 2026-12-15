@@ -26,6 +26,8 @@ from reexist.agent.exceptions import (
     ReasoningError,
     UnsupportedModelProviderError,
 )
+from reexist.agent.model_executor import PydanticAIModelExecutor
+from reexist.agent.model_factory import create_pydantic_ai_model
 from reexist.agent.orchestrator import AgentOrchestrator
 from reexist.agent.providers import (
     BaseModelProvider,
@@ -83,6 +85,7 @@ __all__ = [
     "OllamaModelProvider",
     "OpenAICompatibleModelProvider",
     "OrchestrationError",
+    "PydanticAIModelExecutor",
     "ReasoningError",
     "ReasoningResult",
     "ReasoningStage",
@@ -90,4 +93,5 @@ __all__ = [
     "UnsupportedModelProviderError",
     "UntrustedTextSanitizer",
     "create_model_provider",
+    "create_pydantic_ai_model",
 ]

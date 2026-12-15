@@ -45,6 +45,7 @@ from reexist.models.evidence import (
     utc_now,
 )
 from reexist.models.investigation import (
+    ComparisonSynthesis,
     InvestigationBudget,
     InvestigationError,
     InvestigationRequest,
@@ -57,6 +58,7 @@ __all__ = [
     "DEFAULT_SCORE_WEIGHTS",
     "AlternativeSolution",
     "ClaimEpistemicStatus",
+    "ComparisonSynthesis",
     "CompetitorAssessment",
     "ConfidenceAssessment",
     "ConfidenceLevel",

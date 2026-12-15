@@ -5,6 +5,10 @@
 **Commits:** `e236ae3` (audit) → `66ac617` (runtime) → `e8234e2` (reasoning) → `e2db071` (orchestration) → `6e9b51d` (config)
 **Test count at completion:** 412 passed, 3 optional-live skipped, 1 urllib3 deprecation warning (pre-existing).
 
+This document records the B11 checkpoint. For current model execution,
+comparison and scoring behavior, see the [B12 handoff](B12_HANDOFF.md) and
+[B13 handoff](B13_HANDOFF.md).
+
 ---
 
 ## 1. What was built

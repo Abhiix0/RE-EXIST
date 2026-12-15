@@ -1,8 +1,7 @@
-"""Opportunity scoring and confidence evaluation module.
+"""Shared, offline opportunity assessment."""
 
-Applies documented rubrics and eligibility gates while keeping confidence
-independent of suitability and unknown factors distinct from negatives.
+from reexist.scoring.confidence import ConfidenceEvaluator
+from reexist.scoring.rubric import OpportunityScorer
+from reexist.scoring.verdicts import VerdictResolver
 
-Owner: Shared (scoring lead: Developer B).
-Status: Foundation stub (implementation scheduled in Phase P06).
-"""
+__all__ = ["ConfidenceEvaluator", "OpportunityScorer", "VerdictResolver"]
