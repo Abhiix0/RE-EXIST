@@ -14,20 +14,25 @@
 Developer Objective (InvestigationRequest)
    │
    ▼
-Single Reasoning Agent (reexist.agent)  [Planned: P04]
-   ├──► BEFORELIFE (reexist.beforelife) [Planned: P03-A]
-   │      Problem discovery, clustering, demand validation, alternatives, MVP
-   └──► AFTERLIFE (reexist.afterlife)   [Standalone workflow available]
-          Repo discovery, dormancy classification, archaeology, license, recovery
+ReexistSettings.from_env()              [B11.05 — env config, paid-provider gating]
    │
    ▼
-Evidence & Cross-Lifecycle Comparison   [Shared integration pending]
+AgentOrchestrator.investigate()         [B11.04 — mode routing, budget splitting]
+   ├──► BEFORELIFE (reexist.beforelife) [B01–B10 — discovery, clustering, MVP, pipeline]
+   │      Optional B12 classification via AgentRuntime and SharedHttpTransport
+   │      BeforelifePipeline.investigate(request) → InvestigationResult
+   └──► AFTERLIFE (reexist.afterlife)   [A01–A16 — dormancy, archaeology, recovery, pipeline]
+          AfterlifePipeline.investigate(request)  → InvestigationResult
    │
    ▼
-Scoring, Confidence & Unified Verdict   [Planned: P06]
+Evidence merge + partial-result         [B11.04 — routing, B12 — COMPARE synthesis]
+preservation on failure/cancellation
    │
    ▼
-InvestigationResult ──► Dossiers (reexist.dossiers) & SQLite Memory (reexist.memory)
+Scoring, Confidence & Unified Verdict   [B13 — deterministic assessment]
+   │
+   ▼
+InvestigationResult ──► SQLite Memory (reexist.memory), dossier rendering planned
 ```
 
 ## Implemented vs. Planned Components
@@ -38,15 +43,18 @@ InvestigationResult ──► Dossiers (reexist.dossiers) & SQLite Memory (reexi
 - `src/reexist/intelligence/`: Read-only clients for GitHub REST, PyPI JSON, deps.dev v3, OSV v1, and optional GitHub.com GraphQL Discussions. [GitHub interfaces](GITHUB_INTELLIGENCE.md)
 - `src/reexist/afterlife/`: Complete standalone AFTERLIFE investigation engine (`discovery`, `dormancy`, `history`, `demand`, `archaeology`, `dependencies`, `licensing`, `recovery`, `investigation` pipeline, and `AfterlifeToolset`).
 - `src/reexist/memory/`: Versioned local SQLite persistence (`investigations`, `evidence_records`, `provider_cache`, `feedback`).
+- `src/reexist/agent/`: Shared agent foundation (B11.01–B11.05). Includes provider configuration and factory (`ModelProviderConfig`, `create_model_provider()`), agent runtime with budget enforcement and retry semantics (`AgentRuntime`, `MockModelExecutor`), deterministic-first reasoning abstractions (`ReasoningTask`, `ReasoningResult`, `EpistemicTag`, `UntrustedTextSanitizer`), and foundation orchestration (`AgentOrchestrator` routing `InvestigationMode` to BEFORELIFE/AFTERLIFE). See [agent handoff](agent/SHARED_AGENT_HANDOFF.md).
+- `src/reexist/config/`: Environment settings (`ReexistSettings`) with paid-provider opt-in gating, budget defaults, storage paths, and credential-free redacted summaries (B11.05).
+- `src/reexist/beforelife/`: Complete BEFORELIFE investigation engine (B01–B10): problem discovery, clustering, demand validation, alternatives analysis, feasibility, MVP planning, and `BeforelifePipeline.investigate()`.
 - `src/reexist/cli/`: `reexist` CLI (`afterlife inspect`, `afterlife investigate`, `afterlife discover`, `history list/show/evidence/export/delete`).
 - Tooling & CI: `pyproject.toml`, `uv.lock`, Ruff, strict mypy, pytest, and GitHub Actions.
+- B12 adds live SDK binding over `SharedHttpTransport`, optional typed BEFORELIFE
+  classification, and deterministic COMPARE synthesis. [B12 handoff](agent/B12_HANDOFF.md)
+- B13 adds a deterministic suitability rubric, independent confidence and
+  eligibility-aware verdicts to the orchestrator. [B13 handoff](agent/B13_HANDOFF.md)
 
 ### Planned (Not Yet Implemented)
 
-Proposed runtime dependencies (documented in `pyproject.toml`, not yet installed):
-
-- **Agent orchestration**: `pydantic-ai` with local Ollama or Groq inference.
-- **Web extraction**: `trafilatura`.
 - **Additional ecosystem coverage**: Non-Python manifest analysis.
 - **Rendering**: Dossier generation and a shared terminal renderer.
 
@@ -60,5 +68,5 @@ The composed runtime shares a request tracker, deadline and response transfer li
 
 - **Credential hygiene**: Secrets are loaded at runtime from environment variables or local `.env` (gitignored) and must be redacted from logs, errors, and exported dossiers.
 - **No automatic external actions**: RE:EXIST never forks repositories, opens issues, submits PRs, or modifies external codebases.
-- **Bounded execution**: The composed AFTERLIFE path enforces the configured request, duration and candidate limits. It also bounds provider response bytes and static inspection. Agent-side token accounting remains part of shared orchestration.
+- **Bounded execution**: The composed AFTERLIFE path enforces the configured request, duration and candidate limits. It also bounds provider response bytes and static inspection. The shared agent runtime (`AgentRuntime`) enforces token budgets and accounts model requests under component `llm.<provider>` within the shared `RequestBudgetTracker`; per-foundation budget splitting is handled by `AgentOrchestrator`.
 

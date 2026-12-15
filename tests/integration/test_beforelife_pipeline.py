@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
+from functools import partial
 
 import httpx
 import pytest
 
+from reexist.agent import AgentOrchestrator, ModelProviderConfig, ModelProviderKind
 from reexist.beforelife import (
     BeforelifeInvestigationCancelled,
     BeforelifePipeline,
@@ -33,10 +35,39 @@ from reexist.tools.http import SharedHttpTransport
 
 
 @pytest.mark.integration
-async def test_beforelife_pipeline_end_to_end_and_sqlite_persistence(tmp_path) -> None:
+@pytest.mark.parametrize(("classify", "orchestrate"), [(False, False), (True, False), (True, True)])
+async def test_beforelife_pipeline_end_to_end_and_sqlite_persistence(
+    tmp_path, classify, orchestrate
+) -> None:
     """BeforelifePipeline runs BL-01..BL-08 and persists InvestigationResult to SQLite."""
 
+    model_calls = 0
+
     def unified_mock(request: httpx.Request) -> httpx.Response:
+        nonlocal model_calls
+        if request.url.host == "localhost":
+            model_calls += 1
+            assert request.url.path == "/v1/chat/completions"
+            assert "evidence only" in request.content.decode()
+            return httpx.Response(
+                200,
+                json={
+                    "id": "fixture",
+                    "model": "offline-fixture",
+                    "created": 1,
+                    "object": "chat.completion",
+                    "choices": [
+                        {
+                            "index": 0,
+                            "finish_reason": "stop",
+                            "message": {
+                                "role": "assistant",
+                                "content": '{"category":"problem_report"}',
+                            },
+                        }
+                    ],
+                },
+            )
         if request.url.host == "api.github.com" and request.url.path == "/search/issues":
             return httpx.Response(
                 200,
@@ -130,25 +161,51 @@ async def test_beforelife_pipeline_end_to_end_and_sqlite_persistence(tmp_path) -
         budget=InvestigationBudget(max_requests=30, max_candidates=5),
     )
 
-    async with open_beforelife_pipeline(
-        req,
+    factory = partial(
+        open_beforelife_pipeline,
         github_config=GitHubConfig(token=None),
         enable_web_search=False,
         http_transport=httpx.MockTransport(unified_mock),
-    ) as pipeline:
-        db = SQLiteDatabase(tmp_path / "reexist.sqlite3")
-        db.initialize()
-        repo = InvestigationRepository(db)
-        repo.create_pending(req, investigation_id="inv-pre")
-        result = await pipeline.investigate(req, repository=repo)
+        model_provider=(
+            ModelProviderConfig(provider=ModelProviderKind.OLLAMA, model="offline-fixture")
+            if classify
+            else None
+        ),
+    )
+    db = SQLiteDatabase(tmp_path / "reexist.sqlite3")
+    db.initialize()
+    repo = InvestigationRepository(db)
+    repo.create_pending(req, investigation_id="inv-pre")
+    try:
+        if orchestrate:
+            result = await AgentOrchestrator().investigate(req, beforelife_factory=factory)
+            repo.save_result(req, result)
+        else:
+            async with factory(req) as pipeline:
+                result = await pipeline.investigate(req, repository=repo)
+    finally:
         db.close()
 
     assert result.mode == InvestigationMode.BEFORELIFE
     assert result.status == InvestigationStatus.COMPLETED
-    assert result.verdict in {UnifiedVerdict.BUILD, UnifiedVerdict.PROTOTYPE}
+    if orchestrate:
+        assert result.score_breakdown is not None
+        assert result.opportunity_score == result.score_breakdown.weighted_total
+        assert result.opportunity_verdict is not None
+        assert result.opportunity_verdict.verdict is result.verdict
+    else:
+        assert result.verdict in {UnifiedVerdict.BUILD, UnifiedVerdict.PROTOTYPE}
     assert result.beforelife_assessment is not None
     assert result.beforelife_assessment.mvp_plan is not None
     assert len(result.evidence) >= 3
+    assert model_calls == int(classify)
+    assert (
+        any(
+            assumption.startswith("Model-assisted interpretation")
+            for assumption in result.beforelife_assessment.key_assumptions
+        )
+        is classify
+    )
 
     # Re-open SQLite and verify round-trip
     db2 = SQLiteDatabase(tmp_path / "reexist.sqlite3")
@@ -157,6 +214,10 @@ async def test_beforelife_pipeline_end_to_end_and_sqlite_persistence(tmp_path) -
     assert restored is not None
     assert restored.verdict == result.verdict
     assert restored.beforelife_assessment is not None
+    assert (
+        restored.beforelife_assessment.key_assumptions
+        == result.beforelife_assessment.key_assumptions
+    )
 
 
 @pytest.mark.integration

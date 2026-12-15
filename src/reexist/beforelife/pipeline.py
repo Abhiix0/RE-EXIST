@@ -10,6 +10,16 @@ from uuid import uuid4
 import httpx
 from pydantic import AwareDatetime, Field
 
+from reexist.agent.config import ModelProviderConfig, ModelProviderKind
+from reexist.agent.extraction import (
+    TextCategory,
+    TextClassificationInput,
+    TextClassificationOutput,
+    TextClassificationStage,
+)
+from reexist.agent.providers import create_model_provider
+from reexist.agent.reasoning import EpistemicTag, ReasoningResult, ReasoningTask
+from reexist.agent.runtime import AgentRuntime
 from reexist.beforelife.adversarial import AdversarialValidationResult, AdversarialValidator
 from reexist.beforelife.clustering import ClusteredProblemGroup, ProblemClusterer
 from reexist.beforelife.demand import DemandValidator
@@ -75,6 +85,7 @@ class BeforelifeInvestigationOutput(ReexistBaseModel):
     feasibility: CreationFeasibilityResult | None = Field(default=None)
     mvp_output: MVPPlanningOutput | None = Field(default=None)
     assessment: OpportunityAssessment | None = Field(default=None)
+    primary_classification: ReasoningResult[TextClassificationOutput] | None = Field(default=None)
     evidence: list[EvidenceRecord] = Field(default_factory=list)
     unknowns: list[str] = Field(default_factory=list)
     errors: list[InvestigationError] = Field(default_factory=list)
@@ -174,6 +185,7 @@ class BeforelifePipeline:
         gap_analyzer: CompetitiveGapAnalyzer | None = None,
         feasibility_analyzer: CreationFeasibilityAnalyzer | None = None,
         mvp_planner: MVPPlanner | None = None,
+        classifier: TextClassificationStage | None = None,
     ) -> None:
         self._discovery = discovery
         self._solution_discovery = solution_discovery
@@ -184,6 +196,7 @@ class BeforelifePipeline:
         self._gaps = gap_analyzer or CompetitiveGapAnalyzer()
         self._feasibility = feasibility_analyzer or CreationFeasibilityAnalyzer()
         self._mvp = mvp_planner or MVPPlanner()
+        self._classifier = classifier
 
     async def run_detailed(self, request: InvestigationRequest) -> BeforelifeInvestigationOutput:
         """Execute BL-01..BL-08 within request deadline, preserving partial findings."""
@@ -199,6 +212,7 @@ class BeforelifePipeline:
         feasibility: CreationFeasibilityResult | None = None
         mvp_output: MVPPlanningOutput | None = None
         assessment: OpportunityAssessment | None = None
+        primary_classification: ReasoningResult[TextClassificationOutput] | None = None
 
         errors: list[InvestigationError] = []
         unknowns: list[str] = []
@@ -226,6 +240,7 @@ class BeforelifePipeline:
                 feasibility=feasibility,
                 mvp_output=mvp_output,
                 assessment=assessment,
+                primary_classification=primary_classification,
                 evidence=all_evidence,
                 unknowns=list(dict.fromkeys(unknowns)),
                 errors=errors,
@@ -347,6 +362,39 @@ class BeforelifePipeline:
                     mvp_plan=mvp_output.plan if mvp_output else None,
                     key_assumptions=mvp_output.plan.assumptions if mvp_output else [],
                 )
+                if self._classifier is not None:
+                    lead = next(
+                        obs
+                        for obs in observations
+                        if obs.observation_id in primary.cluster.member_problem_ids
+                    )
+                    primary_classification = await self._classifier.execute_model_assisted(
+                        ReasoningTask[TextClassificationInput, TextClassificationOutput](
+                            task_id="beforelife.classify_primary",
+                            description="Classify the lead observation as an advisory signal.",
+                            input_data=TextClassificationInput(text=lead.source_evidence.extract),
+                        )
+                    )
+                    category = primary_classification.output_data.category
+                    if (
+                        primary_classification.epistemic_tag is EpistemicTag.MODEL_ASSISTED
+                        and category is not TextCategory.UNKNOWN
+                    ):
+                        assessment.key_assumptions.append(
+                            f"Model-assisted interpretation of {lead.source_evidence.evidence_id}: "
+                            f"{category.value}. Requires verification."
+                        )
+                    code = primary_classification.fallback_error_code
+                    if code is not None:
+                        errors.append(
+                            InvestigationError(
+                                code=code,
+                                message="Model classification used the deterministic fallback.",
+                                component="beforelife.classification",
+                            )
+                        )
+                        budget_exhausted |= code == "MODEL_BUDGET_EXHAUSTED"
+                    completed_stages.append("text_classification")
                 is_partial = bool(errors or incomplete_stages or budget_exhausted)
                 return _build_output(
                     is_partial=is_partial,
@@ -466,8 +514,15 @@ async def open_beforelife_pipeline(
     pypi_config: PyPIConfig | None = None,
     enable_web_search: bool = True,
     http_transport: httpx.AsyncBaseTransport | None = None,
+    model_provider: ModelProviderConfig | None = None,
 ) -> AsyncIterator[BeforelifePipeline]:
     """Compose a budget-bounded BEFORELIFE pipeline sharing one RequestBudgetTracker."""
+    if (
+        model_provider
+        and model_provider.requires_api_key
+        and not request.budget.allow_paid_providers
+    ):
+        raise ValueError("Credentialed model providers require investigation budget opt-in.")
     tracker = RequestBudgetTracker.from_investigation_budget(request.budget)
     async with AsyncExitStack() as stack:
         gh_cfg = github_config or GitHubConfig.from_env()
@@ -513,5 +568,17 @@ async def open_beforelife_pipeline(
                 web_search=web_search,
             ),
             adversarial_validator=AdversarialValidator(web_search=web_search),
+            classifier=(
+                TextClassificationStage(
+                    AgentRuntime(
+                        create_model_provider(model_provider),
+                        http_transport=shared_http,
+                        max_tokens=request.budget.max_tokens,
+                    )
+                )
+                if model_provider is not None
+                and model_provider.provider is not ModelProviderKind.TEST
+                else None
+            ),
         )
         yield pipeline

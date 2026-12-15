@@ -172,9 +172,14 @@ class SharedHttpTransport:
                     )
                 chunks.append(chunk)
 
+            headers = streamed.headers.copy()
+            # aiter_bytes() has already decoded any transfer/content encoding.
+            headers.pop("content-encoding", None)
+            headers.pop("transfer-encoding", None)
+            headers.pop("content-length", None)
             return httpx.Response(
                 status_code=streamed.status_code,
-                headers=streamed.headers,
+                headers=headers,
                 content=b"".join(chunks),
                 request=streamed.request,
             )
@@ -319,6 +324,9 @@ class SharedHttpTransport:
                     f"HTTP {response.status_code} response from {safe_url}.",
                     status_code=response.status_code,
                     retryable=retry_policy.is_retryable_status(response.status_code),
+                    retry_after_seconds=retry_policy.parse_retry_after(
+                        response.headers.get("retry-after"), now_ts=self._clock_fn()
+                    ),
                 )
 
             return response

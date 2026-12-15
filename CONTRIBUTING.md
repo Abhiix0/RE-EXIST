@@ -38,6 +38,10 @@ Tests are organized into three suites under `tests/`:
 
 Use pytest markers (`@pytest.mark.unit`, `@pytest.mark.integration`, `@pytest.mark.evaluation`) where appropriate. Foundation and CI tests must never require external API keys or live network access.
 
+Model integration tests run the configured SDKs against a mock HTTP transport.
+See the [B12 handoff](docs/agent/B12_HANDOFF.md) for optional local inference and
+the [B13 handoff](docs/agent/B13_HANDOFF.md) for deterministic scoring fixtures.
+
 ## Code Quality Standards
 
 - Python 3.12+ with strict `mypy` typing (`strict = true` + `pydantic.mypy`).
