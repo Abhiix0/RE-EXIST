@@ -172,9 +172,14 @@ class SharedHttpTransport:
                     )
                 chunks.append(chunk)
 
+            headers = streamed.headers.copy()
+            # aiter_bytes() has already decoded any transfer/content encoding.
+            headers.pop("content-encoding", None)
+            headers.pop("transfer-encoding", None)
+            headers.pop("content-length", None)
             return httpx.Response(
                 status_code=streamed.status_code,
-                headers=streamed.headers,
+                headers=headers,
                 content=b"".join(chunks),
                 request=streamed.request,
             )

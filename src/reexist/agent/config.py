@@ -78,7 +78,14 @@ class ModelProviderConfig(ReexistBaseModel):
     def _require_https_for_non_local(cls, value: AnyHttpUrl | None) -> AnyHttpUrl | None:
         if value is None:
             return None
-        host = (value.host or "").lower()
+        if (
+            value.username is not None
+            or value.password is not None
+            or value.query
+            or value.fragment
+        ):
+            raise ValueError("base_url must not include user info, a query, or a fragment.")
+        host = (value.host or "").lower().strip("[]")
         is_local = host in _LOCAL_HOSTS
         if value.scheme != "https" and not is_local:
             raise ValueError("base_url must use HTTPS for non-local hosts.")
@@ -118,7 +125,7 @@ class ModelProviderConfig(ReexistBaseModel):
             return True
         if self.base_url is None:
             return False
-        return (self.base_url.host or "").lower() in _LOCAL_HOSTS
+        return (self.base_url.host or "").lower().strip("[]") in _LOCAL_HOSTS
 
     def resolved_base_url(self) -> str | None:
         """Return the effective endpoint URL for the provider, with safe defaults."""
