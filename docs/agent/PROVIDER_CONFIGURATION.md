@@ -2,8 +2,8 @@
 
 **Module:** `reexist.agent` (`config.py`, `providers.py`, `exceptions.py`)
 **Branch:** `feat/shared-agent`
-**Status:** Implemented and unit-tested. Agent runtime, reasoning stages, and
-foundation routing are **not** part of this checkpoint (scheduled for B11.02+).
+**Status:** Provider descriptor reference. See the [B12 handoff](B12_HANDOFF.md)
+for executable binding, usage limits and the BEFORELIFE opt-in.
 
 ## 1. Purpose
 

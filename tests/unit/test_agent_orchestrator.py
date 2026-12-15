@@ -194,6 +194,9 @@ async def test_orchestrator_compare_mode_runs_both_foundations():
     assert result.status == InvestigationStatus.COMPLETED
     assert "BEFORELIFE" in result.summary
     assert "AFTERLIFE" in result.summary
+    assert result.comparison_synthesis is not None
+    assert result.comparison_synthesis.beforelife_verdict is UnifiedVerdict.BUILD
+    assert result.comparison_synthesis.afterlife_verdict is UnifiedVerdict.REVIVE
 
 
 @pytest.mark.asyncio

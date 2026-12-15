@@ -17,10 +17,11 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from contextlib import AbstractAsyncContextManager, AsyncExitStack
+from contextlib import AbstractAsyncContextManager
 from typing import TYPE_CHECKING
 
 from reexist.agent.exceptions import OrchestrationError
+from reexist.agent.synthesis import CrossEvidenceSynthesizer
 from reexist.models import (
     ConfidenceLevel,
     ErrorSeverity,
@@ -30,6 +31,7 @@ from reexist.models import (
     InvestigationResult,
     InvestigationStatus,
     PartialResultInfo,
+    UnifiedVerdict,
     utc_now,
 )
 
@@ -116,7 +118,9 @@ class AgentOrchestrator:
         try:
             async with factory(request) as pipeline:
                 return await pipeline.investigate(request)
-        except asyncio.CancelledError:
+        except asyncio.CancelledError as exc:
+            if isinstance(partial := getattr(exc, "result", None), InvestigationResult):
+                return partial
             return self._partial_result_from_cancellation(request, foundation="BEFORELIFE")
         except Exception as exc:
             return self._failed_result_from_exception(request, exc, foundation="BEFORELIFE")
@@ -136,7 +140,9 @@ class AgentOrchestrator:
         try:
             async with factory(request) as pipeline:
                 return await pipeline.investigate(request)
-        except asyncio.CancelledError:
+        except asyncio.CancelledError as exc:
+            if isinstance(partial := getattr(exc, "result", None), InvestigationResult):
+                return partial
             return self._partial_result_from_cancellation(request, foundation="AFTERLIFE")
         except Exception as exc:
             return self._failed_result_from_exception(request, exc, foundation="AFTERLIFE")
@@ -154,25 +160,7 @@ class AgentOrchestrator:
                 code="EXPLORE_MISSING_FOUNDATION",
             )
 
-        # Split budget evenly across foundations
-        bl_request = self._split_budget(request, foundation="BEFORELIFE")
-        al_request = self._split_budget(request, foundation="AFTERLIFE")
-
-        async with AsyncExitStack() as stack:
-            bl_pipeline = await stack.enter_async_context(beforelife_factory(bl_request))
-            al_pipeline = await stack.enter_async_context(afterlife_factory(al_request))
-
-            try:
-                bl_result, al_result = await asyncio.gather(
-                    bl_pipeline.investigate(bl_request),
-                    al_pipeline.investigate(al_request),
-                    return_exceptions=True,
-                )
-            except asyncio.CancelledError:
-                return self._partial_result_from_cancellation(request, foundation="EXPLORE")
-
-        # Merge results or surface errors
-        return self._merge_explore_results(request, bl_result, al_result)
+        return await self._run_foundations(request, beforelife_factory, afterlife_factory)
 
     async def _route_compare(
         self,
@@ -187,134 +175,146 @@ class AgentOrchestrator:
                 code="COMPARE_MISSING_FOUNDATION",
             )
 
-        # Split budget with extra allocation for comparison synthesis
-        bl_request = self._split_budget(request, foundation="BEFORELIFE", ratio=0.45)
-        al_request = self._split_budget(request, foundation="AFTERLIFE", ratio=0.45)
+        return await self._run_foundations(request, beforelife_factory, afterlife_factory)
 
-        async with AsyncExitStack() as stack:
-            bl_pipeline = await stack.enter_async_context(beforelife_factory(bl_request))
-            al_pipeline = await stack.enter_async_context(afterlife_factory(al_request))
+    async def _run_foundations(
+        self,
+        request: InvestigationRequest,
+        beforelife_factory: BeforelifeFactory,
+        afterlife_factory: AfterlifeFactory,
+    ) -> InvestigationResult:
+        """Run independently managed foundation contexts, preserving either result."""
+        if request.budget.max_requests < 2 or request.budget.max_tokens < 2000:
+            # The shared budget contract requires at least one request and 1000
+            # tokens per runnable foundation.
+            beforelife = await self._route_beforelife(
+                request.model_copy(update={"mode": InvestigationMode.BEFORELIFE}),
+                beforelife_factory,
+            )
+            afterlife = InvestigationResult(
+                request_id=request.request_id,
+                mode=InvestigationMode.AFTERLIFE,
+                status=InvestigationStatus.PARTIAL,
+                summary="AFTERLIFE did not start because the budget could not be split.",
+                partial_info=PartialResultInfo(
+                    is_partial=True, budget_exhausted=True, incomplete_stages=["afterlife"]
+                ),
+            )
+            return self._merge_results(request, beforelife, afterlife)
 
-            try:
-                bl_result, al_result = await asyncio.gather(
-                    bl_pipeline.investigate(bl_request),
-                    al_pipeline.investigate(al_request),
-                    return_exceptions=True,
-                )
-            except asyncio.CancelledError:
-                return self._partial_result_from_cancellation(request, foundation="COMPARE")
-
-        # Merge with cross-evidence linking
-        return self._merge_compare_results(request, bl_result, al_result)
+        bl_task = asyncio.create_task(
+            self._route_beforelife(
+                self._split_budget(request, InvestigationMode.BEFORELIFE), beforelife_factory
+            )
+        )
+        al_task = asyncio.create_task(
+            self._route_afterlife(
+                self._split_budget(request, InvestigationMode.AFTERLIFE), afterlife_factory
+            )
+        )
+        cancelled = False
+        try:
+            beforelife, afterlife = await asyncio.gather(bl_task, al_task)
+        except asyncio.CancelledError:
+            cancelled = True
+            beforelife = (
+                bl_task.result()
+                if bl_task.done() and not bl_task.cancelled()
+                else self._partial_result_from_cancellation(request, "BEFORELIFE")
+            )
+            afterlife = (
+                al_task.result()
+                if al_task.done() and not al_task.cancelled()
+                else self._partial_result_from_cancellation(request, "AFTERLIFE")
+            )
+        return self._merge_results(request, beforelife, afterlife, cancelled=cancelled)
 
     def _split_budget(
         self,
         request: InvestigationRequest,
-        foundation: str,
-        ratio: float = 0.5,
+        mode: InvestigationMode,
     ) -> InvestigationRequest:
         """Create a copy of request with budget scaled by ratio for one foundation."""
         scaled_budget = request.budget.model_copy(deep=True)
-        scaled_budget.max_duration_seconds = max(1, int(scaled_budget.max_duration_seconds * ratio))
-        scaled_budget.max_requests = max(1, int(scaled_budget.max_requests * ratio))
-        scaled_budget.max_tokens = max(1000, int(scaled_budget.max_tokens * ratio))
+        scaled_budget.max_duration_seconds = max(1, scaled_budget.max_duration_seconds // 2)
+        scaled_budget.max_requests //= 2
+        scaled_budget.max_tokens //= 2
+        return request.model_copy(update={"budget": scaled_budget, "mode": mode})
 
-        return request.model_copy(update={"budget": scaled_budget})
-
-    def _merge_explore_results(
+    def _merge_results(
         self,
         request: InvestigationRequest,
-        bl_result: InvestigationResult | BaseException,
-        al_result: InvestigationResult | BaseException,
+        bl_result: InvestigationResult,
+        al_result: InvestigationResult,
+        *,
+        cancelled: bool = False,
     ) -> InvestigationResult:
-        """Merge BEFORELIFE and AFTERLIFE results for EXPLORE mode."""
-        bl_ok = isinstance(bl_result, InvestigationResult)
-        al_ok = isinstance(al_result, InvestigationResult)
+        """Aggregate source evidence and retain explicit incomplete foundations."""
+        results = {"BEFORELIFE": bl_result, "AFTERLIFE": al_result}
+        completed = [
+            name for name, r in results.items() if r.status is InvestigationStatus.COMPLETED
+        ]
+        incomplete = [name for name in results if name not in completed]
+        errors = [error for result in results.values() for error in result.errors]
+        if cancelled and not any(error.code == "INVESTIGATION_CANCELLED" for error in errors):
+            errors.extend(self._partial_result_from_cancellation(request, "orchestrator").errors)
+        if cancelled:
+            status = InvestigationStatus.CANCELLED
+        elif len(completed) == 2:
+            status = InvestigationStatus.COMPLETED
+        elif all(r.status is InvestigationStatus.FAILED for r in results.values()):
+            status = InvestigationStatus.FAILED
+        else:
+            status = InvestigationStatus.PARTIAL
 
-        if not bl_ok and not al_ok:
-            # Both failed
-            errors = []
-            if isinstance(bl_result, Exception):
-                errors.append(self._exception_to_error(bl_result, "BEFORELIFE"))
-            if isinstance(al_result, Exception):
-                errors.append(self._exception_to_error(al_result, "AFTERLIFE"))
-            return self._create_failed_result(request, errors)
-
-        if bl_ok and not al_ok:
-            # Only BEFORELIFE succeeded
-            assert isinstance(bl_result, InvestigationResult)
-            assert isinstance(al_result, BaseException)
-            return self._create_partial_result(
-                request, bl_result, failed_foundation="AFTERLIFE", exception=al_result
-            )
-
-        if al_ok and not bl_ok:
-            # Only AFTERLIFE succeeded
-            assert isinstance(al_result, InvestigationResult)
-            assert isinstance(bl_result, BaseException)
-            return self._create_partial_result(
-                request, al_result, failed_foundation="BEFORELIFE", exception=bl_result
-            )
-
-        # Both succeeded: merge evidence and pick primary verdict
-        assert isinstance(bl_result, InvestigationResult)
-        assert isinstance(al_result, InvestigationResult)
-
-        # Merge confidence using proper epistemic ordering (HIGH > MODERATE > LOW > INSUFFICIENT)
         confidence_order = {
             ConfidenceLevel.HIGH: 3,
             ConfidenceLevel.MODERATE: 2,
             ConfidenceLevel.LOW: 1,
             ConfidenceLevel.INSUFFICIENT: 0,
         }
-        merged_confidence = (
-            bl_result.confidence
-            if confidence_order[bl_result.confidence] < confidence_order[al_result.confidence]
-            else al_result.confidence
-        )
-
-        # The merged investigation started when the earliest foundation started.
-        # Capture completed_at before constructing the result so it is guaranteed
-        # to be >= merged_started_at regardless of clock resolution.
         merged_started_at = min(bl_result.started_at, al_result.started_at)
-        completed_at = utc_now()
-        if completed_at < merged_started_at:
-            # Clock moved backward or resolution is coarser than the interval;
-            # clamp to the start time rather than produce an invalid result.
-            completed_at = merged_started_at
+        evidence = {item.evidence_id: item for r in results.values() for item in r.evidence}
+        verdict = bl_result.verdict or al_result.verdict
+        if verdict is None and status is InvestigationStatus.COMPLETED:
+            verdict = UnifiedVerdict.INVESTIGATE
 
         return InvestigationResult(
             request_id=request.request_id,
-            mode=InvestigationMode.EXPLORE,
-            status=InvestigationStatus.COMPLETED,
-            summary=f"BEFORELIFE: {bl_result.summary}\n\nAFTERLIFE: {al_result.summary}",
-            verdict=bl_result.verdict or al_result.verdict,
-            verdict_rationale=(
-                f"BEFORELIFE: {bl_result.verdict_rationale or 'N/A'}\n"
-                f"AFTERLIFE: {al_result.verdict_rationale or 'N/A'}"
+            mode=request.mode,
+            status=status,
+            summary=(
+                f"BEFORELIFE: {bl_result.summary[:1900]}\n\nAFTERLIFE: {al_result.summary[:1900]}"
             ),
-            confidence=merged_confidence,
-            evidence=[*bl_result.evidence, *al_result.evidence],
-            errors=[*bl_result.errors, *al_result.errors],
+            verdict=verdict,
+            verdict_rationale=(
+                f"BEFORELIFE: {(bl_result.verdict_rationale or 'N/A')[:950]}\n"
+                f"AFTERLIFE: {(al_result.verdict_rationale or 'N/A')[:950]}"
+            ),
+            confidence=min(
+                bl_result.confidence, al_result.confidence, key=confidence_order.__getitem__
+            ),
+            evidence=list(evidence.values()),
+            errors=errors,
             unknowns=[*bl_result.unknowns, *al_result.unknowns],
             risks=[*bl_result.risks, *al_result.risks],
+            alternatives=[*bl_result.alternatives, *al_result.alternatives],
+            beforelife_assessment=bl_result.beforelife_assessment,
+            partial_info=PartialResultInfo(
+                is_partial=bool(incomplete) or cancelled,
+                completed_stages=completed,
+                incomplete_stages=incomplete,
+                reason=f"Incomplete foundations: {', '.join(incomplete)}" if incomplete else None,
+                budget_exhausted=any(r.partial_info.budget_exhausted for r in results.values()),
+            ),
+            comparison_synthesis=(
+                CrossEvidenceSynthesizer().synthesize(bl_result, al_result)
+                if request.mode is InvestigationMode.COMPARE
+                else None
+            ),
             started_at=merged_started_at,
-            completed_at=completed_at,
+            completed_at=max(utc_now(), merged_started_at),
         )
-
-    def _merge_compare_results(
-        self,
-        request: InvestigationRequest,
-        bl_result: InvestigationResult | BaseException,
-        al_result: InvestigationResult | BaseException,
-    ) -> InvestigationResult:
-        """Merge BEFORELIFE and AFTERLIFE results for COMPARE mode with cross-links."""
-        # For now, COMPARE behaves identically to EXPLORE; cross-evidence synthesis
-        # will be implemented in later stages when reasoning agents are integrated.
-        result = self._merge_explore_results(request, bl_result, al_result)
-        # Override mode to COMPARE
-        result.mode = InvestigationMode.COMPARE
-        return result
 
     def _partial_result_from_cancellation(
         self,
@@ -353,43 +353,9 @@ class AgentOrchestrator:
             request_id=request.request_id,
             mode=request.mode,
             status=InvestigationStatus.FAILED,
-            summary=f"{foundation} investigation failed with error: {exc}",
+            summary=f"{foundation} investigation failed.",
             confidence=ConfidenceLevel.INSUFFICIENT,
             errors=[self._exception_to_error(exc, foundation)],
-        )
-
-    def _create_partial_result(
-        self,
-        request: InvestigationRequest,
-        successful_result: InvestigationResult,
-        failed_foundation: str,
-        exception: BaseException,
-    ) -> InvestigationResult:
-        """Create partial result when one foundation succeeded and one failed."""
-        result_copy = successful_result.model_copy(deep=True)
-        result_copy.status = InvestigationStatus.PARTIAL
-        result_copy.partial_info = PartialResultInfo(
-            is_partial=True,
-            reason=f"{failed_foundation} failed: {exception}",
-            completed_stages=[successful_result.mode.value],
-            incomplete_stages=[failed_foundation],
-        )
-        result_copy.errors.append(self._exception_to_error(exception, failed_foundation))
-        return result_copy
-
-    def _create_failed_result(
-        self,
-        request: InvestigationRequest,
-        errors: list[InvestigationError],
-    ) -> InvestigationResult:
-        """Create failed result when all foundations failed."""
-        return InvestigationResult(
-            request_id=request.request_id,
-            mode=request.mode,
-            status=InvestigationStatus.FAILED,
-            summary="All foundations failed during execution.",
-            confidence=ConfidenceLevel.INSUFFICIENT,
-            errors=errors,
         )
 
     def _exception_to_error(
@@ -400,7 +366,7 @@ class AgentOrchestrator:
         """Convert exception to structured InvestigationError."""
         return InvestigationError(
             code=exc.__class__.__name__.upper(),
-            message=str(exc),
+            message=f"{component} failed with {type(exc).__name__}.",
             component=component.lower(),
             severity=(
                 ErrorSeverity.FATAL
