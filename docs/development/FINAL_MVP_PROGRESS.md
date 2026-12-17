@@ -8,7 +8,7 @@ urllib3 SOCKS dependency warning. Checks used the temporary uv cache and a
 workspace-local pytest base directory. F00.02 required zero source fixes.
 
 Phases proceed in order. Each phase depends on the preceding acceptance checks.
-The next implementation checkpoint is A18.01. Commit subjects and hashes in Git
+The next implementation checkpoint is B17.01. Commit subjects and hashes in Git
 identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 
 | Checkpoint | Status | Scope | Verification and commit |
@@ -50,8 +50,8 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | A18.06 | Completed | Preferences | Store local preference fields through versioned migration 4 · feat(config): implement local developer opportunity preferences |
 | A18.07 | Completed | Feedback | Record and retrieve explicit feedback with the existing local store · feat(memory): implement explicit opportunity feedback |
 | A18.08 | Completed | Diagnostics | Show configuration and credential presence with no authenticated requests · feat(cli): add unified configuration diagnostics |
-| A18.09 | Completed | Terminal and JSON | Run actual module entry, help and config JSON with NO_COLOR and redirected output · test(cli): verify complete unified terminal workflows |
-| A18.10 | Pending | CLI documentation | — |
+| A18.09 | Completed | Terminal and JSON | Run the installed entry point, help and config JSON with NO_COLOR and redirected output · test(cli): verify complete unified terminal workflows |
+| A18.10 | Completed | CLI documentation | Document the supported command surface, review paths, configuration and phase verification · docs(cli): document complete RE:EXIST product workflows |
 | B17.01 | Pending | Dataset | — |
 | B17.02 | Pending | Scoring calibration | — |
 | B17.03 | Pending | Confidence calibration | — |

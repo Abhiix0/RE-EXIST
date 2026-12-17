@@ -52,11 +52,11 @@ A shared cross-lifecycle intelligence layer compares creation, revival, moderniz
 | Package layout (`src/reexist/`) | **Implemented** | 12 module boundaries established under `src` layout |
 | Shared data contracts (`reexist.models`) | **Implemented (Provisional)** | Pydantic v2 models and enums; pending joint approval |
 | Engineering tooling & CI | **Implemented** | `uv`, Hatchling, Ruff, mypy (`strict`), pytest, GitHub Actions |
-| CLI entrypoint (`reexist`) | **Implemented for AFTERLIFE** | Rich discovery, inspection and local history |
+| CLI entrypoint (`reexist`) | **Implemented** | Both foundations, linked research, local history and dossier exports |
 | Shared investigation API | **Implemented** | Four orchestrator modes, optional model execution, COMPARE synthesis and deterministic assessment. [Architecture](docs/ARCHITECTURE.md) |
 | Local SQLite memory | **Implemented** | Persists investigation results and evidence |
 | Opportunity dossier API | **Implemented** | Evidence-backed Markdown and JSON exports across four investigation modes. [Dossier handoff](docs/integration/DOSSIER_HANDOFF.md) |
-| Unified CLI | **Planned** | See the [roadmap](docs/ROADMAP.md) |
+| Preferences and feedback | **Implemented** | Stored locally in the investigation database |
 
 ## Local Development Setup
 
@@ -80,7 +80,7 @@ uv sync --locked
 # Optional: copy local environment template (never commit .env)
 cp .env.example .env
 
-# Browse the standalone CLI
+# Browse the RE:EXIST CLI
 uv run reexist --help
 ```
 
@@ -89,12 +89,15 @@ Run a bounded discovery or inspect a specific repository.
 ```console
 uv run reexist afterlife discover "python cli" --language Python --limit 5 --max-requests 8
 uv run reexist afterlife inspect pallets/click --max-requests 25
+uv run reexist beforelife inspect "Python lockfile drift" --max-requests 20
+uv run reexist explore "Reproducible Python builds" --max-requests 40
+uv run reexist config --json
 uv run reexist history list --json
 ```
 
 Use `--json` for machine output and `NO_COLOR` for plain terminal output.
-See the [terminal guide](docs/integration/TERMINAL_PRESENTATION.md) for evidence,
-exports, terminal behavior and integration points.
+See the [CLI guide](docs/integration/PRODUCT_CLI.md) for all commands and
+the [terminal guide](docs/integration/TERMINAL_PRESENTATION.md) for terminal behavior.
 
 ---
 
