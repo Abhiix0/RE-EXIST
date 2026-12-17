@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from reexist.afterlife.investigation.models import AfterlifeInvestigationOutput
 from reexist.beforelife.pipeline import BeforelifeInvestigationOutput
 from reexist.dossiers.creation import assemble_creation
 from reexist.dossiers.models import (
@@ -10,6 +11,7 @@ from reexist.dossiers.models import (
     DossierRecommendation,
     OpportunityDossier,
 )
+from reexist.dossiers.recovery import assemble_recovery
 from reexist.models import ClaimEpistemicStatus, InvestigationMode, InvestigationResult
 from reexist.models.enums import InvestigationStatus
 
@@ -67,6 +69,7 @@ def assemble_dossier(
     objective: str | None = None,
     target_repository: str | None = None,
     beforelife_details: BeforelifeInvestigationOutput | None = None,
+    afterlife_details: AfterlifeInvestigationOutput | None = None,
 ) -> OpportunityDossier:
     """Assemble a report from published findings without running research or scoring."""
     feasibility = result.feasibility
@@ -81,6 +84,13 @@ def assemble_dossier(
         if assessment is None:
             assessment = beforelife_details.assessment
     creation = assemble_creation(result, beforelife_details)
+    if afterlife_details is not None:
+        _validate_details(
+            result,
+            InvestigationMode.AFTERLIFE,
+            afterlife_details.request_id,
+            afterlife_details.investigation_id,
+        )
     assumptions = list(assessment.key_assumptions) if assessment else []
     if creation and creation.mvp:
         assumptions.extend(creation.mvp.assumptions)
@@ -139,4 +149,5 @@ def assemble_dossier(
             for error in result.errors
         ],
         creation=creation,
+        recovery=assemble_recovery(result, afterlife_details, target_repository),
     ).model_copy(deep=True)

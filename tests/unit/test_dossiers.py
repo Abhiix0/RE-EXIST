@@ -66,6 +66,44 @@ def test_common_assembly_preserves_assessment_authority_without_rescoring() -> N
     assert assemble_dossier(resolved) == dossier
 
 
+@pytest.mark.asyncio
+async def test_recovery_presents_actual_detailed_report_and_saved_fallback() -> None:
+    from tests.fixtures import make_request
+    from tests.integration.test_afterlife_pipeline import _make_gh_transport
+
+    from reexist.afterlife.investigation import AfterlifePipeline, to_shared_investigation_result
+    from reexist.dossiers import assemble_dossier
+    from reexist.intelligence.github import GitHubClient
+
+    request = make_request(
+        mode=InvestigationMode.AFTERLIFE, target_repository="org/tool", domain=None
+    )
+    async with GitHubClient(http_transport=_make_gh_transport()) as client:
+        output = await AfterlifePipeline(client).run_detailed(request)
+    result = to_shared_investigation_result(request, output)
+    dossier = assemble_dossier(result, target_repository="org/tool", afterlife_details=output)
+    repository = dossier.recovery[0]
+    assert repository.repository == "org/tool"
+    assert repository.source_url is not None
+    assert repository.maintenance is not None
+    assert repository.surviving_demand is not None
+    assert repository.feasibility == result.feasibility
+    assert {section.title for section in repository.sections} >= {
+        "Repository history",
+        "Technical archaeology",
+        "Licensing",
+        "Surviving demand",
+    }
+    assert dossier.recommendation is not None
+    assert dossier.recommendation.basis == "preliminary"
+
+    saved = assemble_dossier(result, target_repository="org/tool")
+    assert saved.recovery[0].feasibility == result.feasibility
+    assert saved.recovery[0].maintenance is None
+    assert saved.recovery[0].sections == []
+    assert saved.recovery[0].roadmap == []
+
+
 def test_creation_uses_existing_problem_assessment_and_detailed_workflow() -> None:
     from tests.fixtures import make_completed_result
     from tests.unit.test_scoring import _assessment
