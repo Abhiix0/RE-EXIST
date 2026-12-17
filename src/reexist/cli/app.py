@@ -170,12 +170,14 @@ def build_parser() -> argparse.ArgumentParser:
     exp_p = hist_sub.add_parser("export", help="Export a persisted investigation as JSON.")
     exp_p.add_argument("investigation_id", help="Investigation ID.")
     exp_p.add_argument("--output", "-o", type=Path, default=None, help="Optional output file.")
+    _add_json_option(exp_p)
 
     del_p = hist_sub.add_parser("delete", help="Delete a persisted investigation.")
     del_p.add_argument("investigation_id", help="Investigation ID.")
     del_p.add_argument(
         "--yes", "-y", action="store_true", help="Confirm deletion without an interactive prompt."
     )
+    _add_json_option(del_p)
 
     return parser
 

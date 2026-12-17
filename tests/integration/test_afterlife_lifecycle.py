@@ -735,6 +735,11 @@ def test_cancellation_persists_partial_evidence_to_database(
     stored_evidence = json.loads(capsys.readouterr().out)
     assert stored_evidence, "Evidence collected before cancellation must be persisted"
 
+    assert run_cli([*args, "--no-save", "--json"], github_config=GitHubConfig()) == 130
+    cancelled = capsys.readouterr()
+    assert cancelled.out == ""
+    assert json.loads(cancelled.err)["error"] == "Operation cancelled by user."
+
 
 @pytest.mark.asyncio
 async def test_cancellation_raises_with_partial_evidence() -> None:

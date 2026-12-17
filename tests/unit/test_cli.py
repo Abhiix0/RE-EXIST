@@ -75,7 +75,7 @@ def test_terminal_history_escapes_controls_without_altering_json(
     db.initialize()
     request = make_request()
     result = make_completed_result(request_id=request.request_id)
-    claim = "Observed\x1b[2J\u202e title"
+    claim = "Observed\x1b[2J\u202e title 雪"
     result.evidence[0].claim = claim
     try:
         InvestigationRepository(db).save_result(request, result)
@@ -91,7 +91,11 @@ def test_terminal_history_escapes_controls_without_altering_json(
     assert str(result.evidence[0].source_url) in rendered
     assert result.evidence[0].retrieved_at.isoformat() in rendered
     assert run_cli([*args, "--json"]) == 0
-    assert json.loads(capsys.readouterr().out)[0]["claim"] == claim
+    output = capsys.readouterr()
+    assert output.err == ""
+    assert output.out.isascii()
+    assert "\x1b" not in output.out
+    assert json.loads(output.out)[0]["claim"] == claim
 
 
 def test_history_delete_confirms_interactively_and_honors_yes(
@@ -155,7 +159,10 @@ def test_cli_investigate_discover_and_history_lifecycle(
         pipeline_factory=pipe_factory,
     )
     assert rc == 0
-    inv_payload = json.loads(capsys.readouterr().out)
+    inspected = capsys.readouterr()
+    assert inspected.err == ""
+    assert "\x1b" not in inspected.out
+    inv_payload = json.loads(inspected.out)
     inv_id = inv_payload["investigation_id"]
 
     # History list
@@ -229,7 +236,10 @@ def test_cli_investigate_discover_and_history_lifecycle(
         )
         == 0
     )
-    disc_out = json.loads(capsys.readouterr().out)
+    discovered = capsys.readouterr()
+    assert discovered.err == ""
+    assert "\x1b" not in discovered.out
+    disc_out = json.loads(discovered.out)
     assert disc_out["candidates"][0]["repository"]["full_name"] == "org/cli-tool"
 
     assert run_cli(["afterlife", "discover", "python cli"], discovery_factory=disc_factory) == 0
@@ -260,3 +270,53 @@ def test_human_inspection_renders_deterministic_findings(
     ):
         assert label in output.out
     assert "Elapsed " in output.err
+
+
+def test_history_export_and_delete_json_receipts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from tests.fixtures import make_completed_result, make_request
+
+    from reexist.memory import InvestigationRepository, SQLiteDatabase
+
+    path = tmp_path / "operations.sqlite3"
+    db = SQLiteDatabase(path)
+    db.initialize()
+    request = make_request()
+    result = make_completed_result(request_id=request.request_id)
+    try:
+        InvestigationRepository(db).save_result(request, result)
+    finally:
+        db.close()
+
+    base = ["--db-path", str(path), "--json", "history"]
+    investigation_id = result.investigation_id
+    for operation in ("list", "show", "evidence", "export"):
+        args = [*base, operation]
+        if operation != "list":
+            args.append(investigation_id)
+        assert run_cli(args) == 0
+        output = capsys.readouterr()
+        assert output.err == ""
+        assert "\x1b" not in output.out
+        payload = json.loads(output.out)
+        row = payload[0] if isinstance(payload, list) else payload
+        assert row["investigation_id"] == investigation_id
+
+    destination = tmp_path / "saved.json"
+    assert run_cli([*base, "export", investigation_id, "-o", str(destination)]) == 0
+    output = capsys.readouterr()
+    assert output.err == ""
+    assert json.loads(output.out)["output"] == str(destination)
+    saved = json.loads(destination.read_text(encoding="utf-8"))
+    assert saved["investigation_id"] == investigation_id
+
+    assert run_cli([*base, "delete", investigation_id, "--yes"]) == 0
+    output = capsys.readouterr()
+    assert output.err == ""
+    assert json.loads(output.out) == {"investigation_id": investigation_id, "deleted": True}
+
+    assert run_cli([*base, "show", investigation_id]) == 1
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert "not found" in output.err

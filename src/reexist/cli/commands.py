@@ -48,6 +48,11 @@ from reexist.models import (
 )
 
 
+def _emit_json(payload: object) -> None:
+    """Write one JSON document with portable stdout encoding."""
+    print(json.dumps(payload, indent=2, allow_nan=False))
+
+
 async def run_investigate_command(
     args: argparse.Namespace,
     *,
@@ -125,7 +130,7 @@ async def run_investigate_command(
 
     if args.json_output:
         if cancelled is None:
-            print(result.model_dump_json(indent=2))
+            _emit_json(result.model_dump(mode="json"))
     else:
         console = make_console()
         render_investigation(console, result, repository=request.target_repository, details=details)
@@ -170,7 +175,7 @@ async def run_discover_command(
         result = await svc.discover(req)
 
     if args.json_output:
-        print(result.model_dump_json(indent=2))
+        _emit_json(result.model_dump(mode="json"))
     else:
         render_discovery(make_console(), result, request_limit=req.request_budget)
 
@@ -188,7 +193,7 @@ def run_history_command(args: argparse.Namespace, *, db: SQLiteDatabase) -> int:
     if sub == "list":
         rows = inv_repo.list_investigations(limit=max(1, args.limit))
         if args.json_output:
-            print(json.dumps([r.model_dump(mode="json") for r in rows], indent=2))
+            _emit_json([row.model_dump(mode="json") for row in rows])
         else:
             render_history(console, rows)
         return 0
@@ -201,7 +206,7 @@ def run_history_command(args: argparse.Namespace, *, db: SQLiteDatabase) -> int:
             )
             return 1
         if args.json_output:
-            print(res.model_dump_json(indent=2))
+            _emit_json(res.model_dump(mode="json"))
         else:
             render_investigation(console, res)
         return 0
@@ -209,7 +214,7 @@ def run_history_command(args: argparse.Namespace, *, db: SQLiteDatabase) -> int:
     if sub == "evidence":
         records = ev_repo.list_by_investigation(args.investigation_id)
         if args.json_output:
-            print(json.dumps([rec.model_dump(mode="json") for rec in records], indent=2))
+            _emit_json([record.model_dump(mode="json") for record in records])
         else:
             render_evidence(console, records)
         return 0
@@ -221,13 +226,15 @@ def run_history_command(args: argparse.Namespace, *, db: SQLiteDatabase) -> int:
                 text(f"Investigation '{args.investigation_id}' not found.", style="error")
             )
             return 1
-        payload = res.model_dump_json(indent=2)
         if args.output is not None:
             out_path: Path = args.output
-            out_path.write_text(payload, encoding="utf-8")
-            console.print(text(f"Exported investigation {res.investigation_id} to {out_path}"))
+            out_path.write_text(res.model_dump_json(indent=2), encoding="utf-8")
+            if args.json_output:
+                _emit_json({"investigation_id": res.investigation_id, "output": str(out_path)})
+            else:
+                console.print(text(f"Exported investigation {res.investigation_id} to {out_path}"))
         else:
-            print(payload)
+            _emit_json(res.model_dump(mode="json"))
         return 0
 
     if sub == "delete":
@@ -238,6 +245,8 @@ def run_history_command(args: argparse.Namespace, *, db: SQLiteDatabase) -> int:
             )
             if sys.stdin.readline().strip().casefold() not in {"yes", "y"}:
                 diagnostics.print(text("Deletion cancelled.", style="partial"))
+                if args.json_output:
+                    _emit_json({"investigation_id": args.investigation_id, "deleted": False})
                 return 0
         deleted = inv_repo.delete_investigation(args.investigation_id)
         if not deleted:
@@ -245,7 +254,10 @@ def run_history_command(args: argparse.Namespace, *, db: SQLiteDatabase) -> int:
                 text(f"Investigation '{args.investigation_id}' not found.", style="error")
             )
             return 1
-        console.print(text(f"Deleted investigation {args.investigation_id}.", style="success"))
+        if args.json_output:
+            _emit_json({"investigation_id": args.investigation_id, "deleted": True})
+        else:
+            console.print(text(f"Deleted investigation {args.investigation_id}.", style="success"))
         return 0
 
     return 2
