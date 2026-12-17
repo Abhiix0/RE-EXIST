@@ -555,6 +555,13 @@ def test_request_budget_exhaustion_produces_partial_result(
     )
     assert result["partial_info"]["budget_exhausted"] is True
 
+    assert run_cli([arg for arg in args if arg != "--json"], github_config=GitHubConfig()) in {0, 1}
+    rendered = capsys.readouterr().out
+    assert "GitHub" in rendered
+    assert "Budget limited" in rendered
+    assert "Disabled" in rendered
+    assert "3 / 3" in rendered
+
 
 @pytest.mark.asyncio
 async def test_duration_budget_exhaustion_produces_partial_result() -> None:
@@ -712,8 +719,9 @@ def test_cancellation_persists_partial_evidence_to_database(
     ]
     exit_code = run_cli(args, github_config=GitHubConfig())
     assert exit_code == 130, f"Cancellation should return exit code 130; got {exit_code}"
-    err = capsys.readouterr().err
-    assert "cancelled" in err.lower(), "Cancellation message should appear in stderr"
+    output = capsys.readouterr()
+    assert "cancelled" in output.err.lower(), "Cancellation message should appear in stderr"
+    assert "Evidence records:" in output.out
 
     # The cancelled investigation must be retrievable from the database.
     assert run_cli(["--db-path", db_path, "history", "list", "--json"]) == 0
@@ -726,6 +734,11 @@ def test_cancellation_persists_partial_evidence_to_database(
     assert run_cli(["--db-path", db_path, "history", "evidence", inv_id, "--json"]) == 0
     stored_evidence = json.loads(capsys.readouterr().out)
     assert stored_evidence, "Evidence collected before cancellation must be persisted"
+
+    assert run_cli([*args, "--no-save", "--json"], github_config=GitHubConfig()) == 130
+    cancelled = capsys.readouterr()
+    assert cancelled.out == ""
+    assert json.loads(cancelled.err)["error"] == "Operation cancelled by user."
 
 
 @pytest.mark.asyncio

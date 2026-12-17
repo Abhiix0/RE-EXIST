@@ -52,7 +52,7 @@ A shared cross-lifecycle intelligence layer compares creation, revival, moderniz
 | Package layout (`src/reexist/`) | **Implemented** | 12 module boundaries established under `src` layout |
 | Shared data contracts (`reexist.models`) | **Implemented (Provisional)** | Pydantic v2 models and enums; pending joint approval |
 | Engineering tooling & CI | **Implemented** | `uv`, Hatchling, Ruff, mypy (`strict`), pytest, GitHub Actions |
-| CLI entrypoint (`reexist`) | **Implemented for AFTERLIFE** | Discovery, investigation and local history |
+| CLI entrypoint (`reexist`) | **Implemented for AFTERLIFE** | Rich discovery, inspection and local history |
 | Shared investigation API | **Implemented** | Four orchestrator modes, optional model execution, COMPARE synthesis and deterministic assessment. [Architecture](docs/ARCHITECTURE.md) |
 | Local SQLite memory | **Implemented** | Persists investigation results and evidence |
 | Shared CLI and dossier rendering | **Planned** | See the [roadmap](docs/ROADMAP.md) |
@@ -79,11 +79,21 @@ uv sync --locked
 # Optional: copy local environment template (never commit .env)
 cp .env.example .env
 
-# Run the current foundation CLI stub
-uv run reexist
+# Browse the standalone CLI
+uv run reexist --help
 ```
 
-Currently, `uv run reexist` prints the foundation version (`RE:EXIST v0.1.0 (foundation)`). Full investigation subcommands are scheduled for later phases.
+Run a bounded discovery or inspect a specific repository.
+
+```console
+uv run reexist afterlife discover "python cli" --language Python --limit 5 --max-requests 8
+uv run reexist afterlife inspect pallets/click --max-requests 25
+uv run reexist history list --json
+```
+
+Use `--json` for machine output and `NO_COLOR` for plain terminal output.
+See the [terminal guide](docs/integration/TERMINAL_PRESENTATION.md) for evidence,
+exports, terminal behavior and integration points.
 
 ---
 

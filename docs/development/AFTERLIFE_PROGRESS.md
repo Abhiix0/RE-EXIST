@@ -129,3 +129,65 @@ baseline.
 | A16.08 | COMPLETE | Expanded lifecycle coverage verifies restart persistence, evidence round-trip and deletion, JSON export, deps.dev cache reuse and bypass, request and duration exhaustion, provider opt-out, missing repositories, cancellation persistence, transport cleanup and `--no-save`. Full suite: 289 passed, 3 optional live skips. Commits `44fb091`, `ade2b74`. |
 | A16.09 | BLOCKED (live) | `GITHUB_TOKEN` is absent, so live GraphQL Discussions verification cannot run. The client refuses tokenless/origin-mismatched calls without a network request, and mocked coverage retains pagination, budget, denial and redirect-safety checks. [Verification status](A16_DISCUSSIONS_VERIFICATION.md). |
 | A16.10 | COMPLETE | Final readiness assessment, live metrics, limitations and merge-gate status recorded in the [A16 readiness report](A16_READINESS_REPORT.md). Final gates: Ruff and format clean, strict mypy passed, 289 passed with 3 optional live skips, `uv sync --locked` and `uv build` succeeded. No push or merge performed. |
+
+## A17 terminal presentation
+
+Branch `feat/rich-cli` starts at `b2648c7` (A16 and B13 present, 15 commits ahead of the locally recorded `origin/main`). Baseline on Windows with CPython 3.12.13: locked sync, Ruff lint and format, strict mypy (130 source files), pytest (542 passed, 3 optional live skips), and wheel and sdist builds passed. The default uv cache was unavailable in the sandbox. Verification used a temporary uv cache and a workspace pytest base temp. Optional live tests stayed disabled.
+
+| Checkpoint | Verification | Commit subject |
+| --- | --- | --- |
+| A17.01 | Locked sync, Rich import, Ruff lint and format, strict mypy and full pytest. | `chore(cli): add Rich terminal rendering dependency` |
+| A17.02 | Literal Rich panel smoke test and full regression checks. | `feat(cli): establish reusable terminal presentation system` |
+| A17.03 | Help, alias, and argument error regression tests plus full verification. | `feat(cli): improve command help and navigation` |
+| A17.04 | Reported stage transitions, redirected output and cancellation coverage plus full verification. | `feat(cli): render live investigation stage progress` |
+| A17.05 | Mocked CLI discovery renders ranking scope, identity and missing activity plus full verification. | `feat(cli): render explainable repository discovery results` |
+| A17.06 | Human inspection fixture checks evidence and preliminary findings plus full verification. | `feat(cli): render structured investigation findings` |
+| A17.07 | Mocked shared transport confirms request counts, provider limits and disabled/budget-limited outcomes. | `feat(cli): visualize provider and investigation diagnostics` |
+| A17.08 | History and evidence round trips, interactive deletion and documented automation covered. | `feat(cli): improve investigation history and evidence views` |
+| A17.09 | Partial cancellation retains CLI findings and SQLite evidence, and invalid provider config redacts input. | `feat(cli): improve error and partial-result presentation` |
+| A17.10 | Narrow ASCII, NO_COLOR, forced-color redirection and untrusted control text covered. | `fix(cli): harden terminal rendering and compatibility` |
+| A17.11 | JSON parser coverage for every command, receipts, partial results and cancellation. | `test(cli): verify terminal rendering and JSON compatibility` |
+| A17.12 | Terminal architecture, recorded PowerShell examples and command reference. | `docs(cli): document shared terminal presentation system` |
+
+### A17 verification and handoff
+
+Each checkpoint passed Ruff lint, the Ruff format check, strict mypy and
+the full pytest suite. Focused checks covered real stage transitions,
+discovery reasoning, investigation evidence, cache and budget reporting,
+history confirmation, cancellation, terminal escaping, and JSON parsing.
+
+| Checkpoint | Commit | Full pytest result |
+| --- | --- | --- |
+| A17.01 | `dc6807a` | 542 passed, 3 optional live skips |
+| A17.02 | `8c96ac0` | 543 passed, 3 optional live skips |
+| A17.03 | `6012c9a` | 545 passed, 3 optional live skips |
+| A17.04 | `5ccd7f4` | 546 passed, 3 optional live skips |
+| A17.05 | `25da09c` | 546 passed, 3 optional live skips |
+| A17.06 | `a95b215` | 547 passed, 3 optional live skips |
+| A17.07 | `0c42da3` | 547 passed, 3 optional live skips |
+| A17.08 | `8536999` | 548 passed, 3 optional live skips |
+| A17.09 | `e043a8a` | 549 passed, 3 optional live skips |
+| A17.10 | `4a1e66d` | 551 passed, 3 optional live skips |
+| A17.11 | `ccda056` | 552 passed, 3 optional live skips |
+
+The A17 merge candidate passed locked sync, Ruff lint and format, strict mypy
+for 137 source files, and pytest with 552 passed and 3 optional live skips on
+Windows with CPython 3.12.13. The A17.12 documentation and CLI smoke checkpoint
+also passed 13 targeted tests. `uv build` produced the wheel and source
+distribution from the cached build dependencies.
+
+PowerShell CLI smoke tests used a temporary SQLite database and mocked
+provider traffic. An interactive Windows pseudo-terminal rendered
+truecolor stage updates, and PowerShell's JSON parser read redirected
+history output. Linux, macOS and live provider rendering checks are
+outside this verification run. The suite recorded one urllib3 optional
+SOCKS dependency warning.
+
+Rich 15.0.0, markdown-it-py 4.4.0 and mdurl 0.1.2 were added to the lockfile.
+This checkpoint requires zero SQLite migrations. Detailed terminal reports
+and provider measurements are available during standalone inspection.
+Saved history uses the shared result and evidence already stored in SQLite.
+
+Integration review starts from the shared-agent checkout at `b2648c7`.
+J-A requires A17 and B16 integration and joint approval of cross-lifecycle
+contracts. [Terminal guide](../integration/TERMINAL_PRESENTATION.md)

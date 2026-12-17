@@ -22,7 +22,12 @@ from reexist.intelligence.github import (
     GitHubPullRequest,
     to_investigation_error,
 )
-from reexist.intelligence.pypi import PyPIClient, PyPIClientError, PyPINotFoundError
+from reexist.intelligence.pypi import (
+    PyPIBudgetExhaustedError,
+    PyPIClient,
+    PyPIClientError,
+    PyPINotFoundError,
+)
 from reexist.models import (
     ClaimEpistemicStatus,
     ConfidenceLevel,
@@ -160,6 +165,9 @@ class SurvivingDemandService:
                 errors.append(
                     InvestigationError(
                         code="PYPI_ERROR",
+                        details={"budget_limited": "true"}
+                        if isinstance(exc, PyPIBudgetExhaustedError)
+                        else {},
                         message=str(exc),
                         component="afterlife.demand.pypi",
                         severity=ErrorSeverity.RECOVERABLE,

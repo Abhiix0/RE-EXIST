@@ -9,7 +9,12 @@ from hashlib import sha256
 from pydantic import AnyUrl, Field
 
 from reexist.afterlife.dependencies.inventory import DependencyEntry, DependencyInventory
-from reexist.intelligence.osv import OSVClient, OSVClientError, OSVVulnerability
+from reexist.intelligence.osv import (
+    OSVBudgetExhaustedError,
+    OSVClient,
+    OSVClientError,
+    OSVVulnerability,
+)
 from reexist.models import (
     ClaimEpistemicStatus,
     ErrorSeverity,
@@ -90,6 +95,9 @@ async def assess_dependency_vulnerabilities(
             errors.append(
                 InvestigationError(
                     code="OSV_QUERY_ERROR",
+                    details={"budget_limited": "true"}
+                    if isinstance(exc, OSVBudgetExhaustedError)
+                    else {},
                     message=str(exc),
                     component="afterlife.dependencies.vulnerabilities",
                     severity=ErrorSeverity.RECOVERABLE,

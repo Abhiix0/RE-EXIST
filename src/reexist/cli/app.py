@@ -6,14 +6,18 @@ import argparse
 import asyncio
 import json
 import os
+import sqlite3
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from unicodedata import category
+from typing import Never
+
+from pydantic import ValidationError
 
 from reexist import __version__
 from reexist.afterlife.discovery import DiscoveryIntent, RepositoryDiscoveryService
 from reexist.afterlife.investigation import AfterlifePipeline
+from reexist.cli.presentation import make_console, terminal_text, text
 from reexist.intelligence.github import GitHubClient, GitHubConfig
 from reexist.memory import SQLiteDatabase
 
@@ -25,11 +29,35 @@ def _default_db_path() -> Path:
     return Path(os.getenv("REEXIST_DB_PATH", "./data/reexist.sqlite3"))
 
 
+class ReexistParser(argparse.ArgumentParser):
+    """Keep Argparse exit behavior and include the relevant help command."""
+
+    def error(self, message: str) -> Never:
+        super().error(f"{terminal_text(message)}\nRun '{self.prog} --help' for usage.")
+
+
+def _add_json_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="json_output",
+        default=argparse.SUPPRESS,
+        help="Emit machine-readable JSON output.",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the top-level `reexist` CLI argument parser."""
-    parser = argparse.ArgumentParser(
+    parser = ReexistParser(
         prog="reexist",
-        description="RE:EXIST single-agent software opportunity intelligence.",
+        description="RE:EXIST | Before the first commit. Beyond the last.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Examples:\n"
+            "  reexist afterlife discover 'python cli' --language Python\n"
+            "  reexist afterlife inspect pallets/click --max-requests 25\n"
+            "  reexist history list --json"
+        ),
     )
     parser.add_argument(
         "--version",
@@ -49,12 +77,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Emit machine-readable JSON output.",
     )
 
-    subparsers = parser.add_subparsers(dest="command")
+    subparsers = parser.add_subparsers(dest="command", title="Commands", metavar="COMMAND")
 
     # afterlife group
     afterlife_parser = subparsers.add_parser(
         "afterlife",
         help="AFTERLIFE dormant software discovery and recovery intelligence.",
+        description="Discover repository candidates or inspect a specific repository.",
+        epilog="Example: reexist afterlife inspect pallets/click --no-save",
     )
     afterlife_sub = afterlife_parser.add_subparsers(dest="afterlife_command")
 
@@ -62,8 +92,9 @@ def build_parser() -> argparse.ArgumentParser:
         "inspect",
         aliases=["investigate"],
         help="Investigate a specific GitHub repository (owner/repo).",
+        description="Check maintenance, demand, technical condition and recovery feasibility.",
     )
-    inv_parser.add_argument("repository", help="GitHub repository slug (owner/repo).")
+    inv_parser.add_argument("repository", metavar="OWNER/REPO", help="GitHub repository slug.")
     inv_parser.add_argument("--objective", default=None, help="Optional investigation objective.")
     inv_parser.add_argument("--max-requests", type=int, default=40, help="Outbound request budget.")
     inv_parser.add_argument("--max-duration", type=int, default=180, help="Duration budget (sec).")
@@ -80,11 +111,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Do not persist investigation results to local SQLite.",
     )
     inv_parser.add_argument("--no-cache", action="store_true", help="Bypass the research cache.")
-    inv_parser.add_argument("--json", action="store_true", dest="json_output", help="JSON output.")
+    _add_json_option(inv_parser)
 
     disc_parser = afterlife_sub.add_parser(
         "discover",
         help="Discover candidate repositories for a domain or query.",
+        description="Search GitHub and rank candidates by discovery signals.",
+        epilog="Example: reexist afterlife discover 'python cli' --intent revival",
     )
     disc_parser.add_argument("query", help="Domain or topic query.")
     disc_parser.add_argument("--language", action="append", default=[], help="Filter by language.")
@@ -111,50 +144,49 @@ def build_parser() -> argparse.ArgumentParser:
     disc_parser.add_argument(
         "--max-requests", type=int, default=20, help="Outbound request budget."
     )
-    disc_parser.add_argument("--json", action="store_true", dest="json_output", help="JSON output.")
+    _add_json_option(disc_parser)
 
     # history group
     hist_parser = subparsers.add_parser(
         "history",
         help="Inspect, export, or delete locally persisted investigations.",
+        description="Browse saved results and evidence in the local SQLite database.",
+        epilog="Example: reexist history evidence INVESTIGATION_ID",
     )
     hist_sub = hist_parser.add_subparsers(dest="history_command")
 
     list_p = hist_sub.add_parser("list", help="List persisted investigations.")
     list_p.add_argument("--limit", type=int, default=25, help="Maximum rows to display.")
-    list_p.add_argument("--json", action="store_true", dest="json_output", help="JSON output.")
+    _add_json_option(list_p)
 
     show_p = hist_sub.add_parser("show", help="Show a persisted investigation result.")
     show_p.add_argument("investigation_id", help="Investigation ID.")
-    show_p.add_argument("--json", action="store_true", dest="json_output", help="JSON output.")
+    _add_json_option(show_p)
 
     ev_p = hist_sub.add_parser("evidence", help="List evidence references for an investigation.")
     ev_p.add_argument("investigation_id", help="Investigation ID.")
-    ev_p.add_argument("--json", action="store_true", dest="json_output", help="JSON output.")
+    _add_json_option(ev_p)
 
     exp_p = hist_sub.add_parser("export", help="Export a persisted investigation as JSON.")
     exp_p.add_argument("investigation_id", help="Investigation ID.")
     exp_p.add_argument("--output", "-o", type=Path, default=None, help="Optional output file.")
+    _add_json_option(exp_p)
 
     del_p = hist_sub.add_parser("delete", help="Delete a persisted investigation.")
     del_p.add_argument("investigation_id", help="Investigation ID.")
+    del_p.add_argument(
+        "--yes", "-y", action="store_true", help="Confirm deletion without an interactive prompt."
+    )
+    _add_json_option(del_p)
 
     return parser
-
-
-def terminal_text(text: str) -> str:
-    """Escape control and formatting characters for human-readable terminal output."""
-    return "".join(
-        f"\\u{ord(char):04x}" if category(char) in {"Cc", "Cf", "Zl", "Zp"} else char
-        for char in text
-    )
 
 
 def _print_error(message: str, *, json_output: bool) -> None:
     if json_output:
         print(json.dumps({"error": message}), file=sys.stderr)
     else:
-        print(f"Error: {terminal_text(message)}", file=sys.stderr)
+        make_console(stderr=True).print(text(f"Error: {message}", style="error"))
 
 
 def run_cli(
@@ -189,9 +221,24 @@ def run_cli(
     except (KeyboardInterrupt, asyncio.CancelledError):
         _print_error("Operation cancelled by user.", json_output=json_output)
         return 130
-    except ValueError as exc:
-        _print_error(str(exc), json_output=json_output)
+    except ValidationError as exc:
+        fields = {
+            ".".join(str(part) for part in error["loc"])
+            for error in exc.errors(include_input=False, include_context=False, include_url=False)
+            if error["loc"]
+        }
+        locations = ", ".join(sorted(fields)) or "investigation options"
+        _print_error(f"Invalid {locations}. See command --help.", json_output=json_output)
         return 2
+    except ValueError:
+        _print_error("Invalid input. See command --help.", json_output=json_output)
+        return 2
+    except (OSError, sqlite3.Error):
+        _print_error(
+            "Local file or storage operation failed. Check the path and permissions.",
+            json_output=json_output,
+        )
+        return 1
     except Exception as exc:
         _print_error(f"Unexpected error: {type(exc).__name__}", json_output=json_output)
         return 1
@@ -215,7 +262,14 @@ async def _handle_afterlife(
 
     from reexist.cli.commands import run_discover_command, run_investigate_command
 
-    cfg = github_config or GitHubConfig.from_env()
+    try:
+        cfg = github_config or GitHubConfig.from_env()
+    except ValueError:
+        _print_error(
+            "Invalid GitHub configuration. Check GITHUB_TOKEN and REEXIST_GITHUB_* settings.",
+            json_output=args.json_output,
+        )
+        return 2
     if sub in {"investigate", "inspect"}:
         return await run_investigate_command(
             args,

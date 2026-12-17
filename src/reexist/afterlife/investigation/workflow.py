@@ -30,7 +30,11 @@ from reexist.afterlife.discovery import (
 from reexist.afterlife.dormancy import classify_dormancy, extract_maintenance_signals
 from reexist.afterlife.history import HistoricalArchaeologyService
 from reexist.afterlife.investigation.adapter import to_shared_investigation_result
-from reexist.afterlife.investigation.budget import ExecutionBudgetCoordinator, ResponseByteBudget
+from reexist.afterlife.investigation.budget import (
+    BudgetSnapshot,
+    ExecutionBudgetCoordinator,
+    ResponseByteBudget,
+)
 from reexist.afterlife.investigation.evidence import aggregate_evidence
 from reexist.afterlife.investigation.models import (
     AfterlifeCandidateReport,
@@ -38,6 +42,8 @@ from reexist.afterlife.investigation.models import (
     AfterlifeInvestigationOutput,
     AfterlifeProgressEvent,
     AfterlifeProviderStatus,
+    AfterlifeRunDiagnostics,
+    AfterlifeStageState,
     ProgressCallback,
 )
 from reexist.afterlife.licensing import assess_repository_license
@@ -67,11 +73,21 @@ from reexist.tools.budget import RequestBudgetTracker
 
 
 def _provider_status(
-    *, enabled: bool, applicable: bool, has_findings: bool, failed: bool
+    *, enabled: bool, applicable: bool, has_findings: bool, errors: list[InvestigationError]
 ) -> AfterlifeProviderStatus:
     if not enabled:
         return AfterlifeProviderStatus.DISABLED
-    if failed:
+    if any(
+        error.code == "GITHUB_BUDGET_EXHAUSTED" or error.details.get("budget_limited") == "true"
+        for error in errors
+    ):
+        return AfterlifeProviderStatus.BUDGET_LIMITED
+    if any(
+        error.code in {"GITHUB_AUTH_ERROR", "GITHUB_PERMISSION_DENIED", "GITHUB_NOT_FOUND"}
+        for error in errors
+    ):
+        return AfterlifeProviderStatus.UNAVAILABLE
+    if errors:
         return AfterlifeProviderStatus.QUERY_FAILED
     if has_findings:
         return AfterlifeProviderStatus.QUERIED
@@ -109,6 +125,27 @@ class AfterlifePipeline:
         )
         self._archaeology = TechnicalArchaeologyService(github_client)
 
+    def _diagnostics(self, coordinator: ExecutionBudgetCoordinator) -> AfterlifeRunDiagnostics:
+        tracker = self._request_tracker
+        clients: dict[str, GitHubClient | PyPIClient | OSVClient | DepsDevClient | None] = {
+            "github": self._github,
+            "pypi": self._pypi,
+            "osv": self._osv,
+            "depsdev": self._depsdev,
+        }
+        return AfterlifeRunDiagnostics(
+            budget=coordinator.snapshot() if tracker is not None else None,
+            requests_by_provider=tracker.usage_by_component if tracker is not None else None,
+            request_limits={
+                name: client.config.request_budget
+                for name, client in clients.items()
+                if client is not None
+            },
+            response_byte_limit=self._response_budget.max_bytes
+            if self._response_budget is not None
+            else None,
+        )
+
     def _emit(
         self,
         callback: ProgressCallback | None,
@@ -116,6 +153,9 @@ class AfterlifePipeline:
         stage: str,
         message: str,
         repository: str | None = None,
+        *,
+        state: AfterlifeStageState = AfterlifeStageState.RUNNING,
+        budget: BudgetSnapshot | None = None,
     ) -> None:
         if callback is not None:
             callback(
@@ -124,6 +164,8 @@ class AfterlifePipeline:
                     stage=stage,
                     repository=repository,
                     message=message,
+                    state=state,
+                    budget=budget,
                 )
             )
 
@@ -148,7 +190,27 @@ class AfterlifePipeline:
         completed_stages: list[str] = []
         incomplete_stages: list[str] = []
 
-        self._emit(on_progress, investigation_id, "discovery", "Discovering repository candidates")
+        def report_stage(
+            stage: str,
+            state: AfterlifeStageState,
+            repository: str | None = None,
+        ) -> None:
+            if on_progress is not None:
+                self._emit(
+                    on_progress,
+                    investigation_id,
+                    stage,
+                    f"{stage.replace('_', ' ')} {state.value}",
+                    repository,
+                    state=state,
+                    budget=coordinator.snapshot() if self._request_tracker is not None else None,
+                )
+
+        def report_completion(stage: str, partial: bool, repository: str | None = None) -> None:
+            state = AfterlifeStageState.PARTIAL if partial else AfterlifeStageState.COMPLETED
+            report_stage(stage, state, repository)
+
+        report_stage("discovery", AfterlifeStageState.RUNNING)
         targets = [request.target_repository] if request.target_repository else []
         flt = discovery_filter or RepositoryFilter(languages=request.languages)
         discovery_req = DiscoveryRequest(
@@ -174,15 +236,10 @@ class AfterlifePipeline:
         ]
 
         if not discovery_res.candidates and all_errors:
+            report_stage("discovery", AfterlifeStageState.FAILED)
             budget_state = coordinator.snapshot()
-            unavailable = any(
-                error.code in {"GITHUB_AUTH_ERROR", "GITHUB_PERMISSION_DENIED", "GITHUB_NOT_FOUND"}
-                for error in all_errors
-            )
-            github_status = (
-                AfterlifeProviderStatus.UNAVAILABLE
-                if unavailable
-                else AfterlifeProviderStatus.QUERY_FAILED
+            github_status = _provider_status(
+                enabled=True, applicable=True, has_findings=False, errors=all_errors
             )
             self._emit(
                 on_progress,
@@ -195,6 +252,8 @@ class AfterlifePipeline:
                 request_id=request.request_id,
                 status=InvestigationStatus.FAILED,
                 discovery=discovery_res,
+                diagnostics=self._diagnostics(coordinator),
+                discovery_provider_status=github_status,
                 errors=all_errors,
                 unknowns=all_unknowns,
                 partial_info=PartialResultInfo(
@@ -210,6 +269,7 @@ class AfterlifePipeline:
                 completed_at=utc_now(),
             )
 
+        report_completion("discovery", discovery_res.partial_info.is_partial or bool(all_errors))
         reports: list[AfterlifeCandidateReport] = []
 
         def checkpoint(
@@ -228,6 +288,8 @@ class AfterlifePipeline:
                     request_id=request.request_id,
                     status=InvestigationStatus.CANCELLED,
                     discovery=discovery_res,
+                    diagnostics=self._diagnostics(coordinator),
+                    discovery_provider_status=AfterlifeProviderStatus.QUERIED,
                     candidate_reports=reports,
                     evidence=evidence,
                     errors=all_errors,
@@ -253,13 +315,7 @@ class AfterlifePipeline:
             cand_errors: list[InvestigationError] = []
             cand_unknowns: list[str] = []
 
-            self._emit(
-                on_progress,
-                investigation_id,
-                "history_and_dormancy",
-                f"Investigating history and maintenance signals for {full_name}",
-                repository=full_name,
-            )
+            report_stage("history_and_dormancy", AfterlifeStageState.RUNNING, full_name)
             history = await self._history.assess(
                 full_name,
                 investigation_id=investigation_id,
@@ -289,19 +345,19 @@ class AfterlifePipeline:
             )
             dormancy = classify_dormancy(signals, evidence_records=history.evidence)
 
-            self._emit(
-                on_progress,
-                investigation_id,
-                "archaeology",
-                f"Running static technical archaeology on {full_name}",
-                repository=full_name,
+            report_completion(
+                "history_and_dormancy",
+                history.partial_info.is_partial or bool(cand_errors),
+                full_name,
             )
             remaining = min(coordinator.remaining_requests, self._github.remaining_budget)
-            if (
+            inspection_skipped = (
                 remaining <= 1
                 or not coordinator.remaining_files
                 or coordinator.remaining_bytes < 1024
-            ):
+            )
+            if inspection_skipped:
+                report_stage("archaeology", AfterlifeStageState.SKIPPED, full_name)
                 incomplete_stages.append("static_inspection")
                 archaeology = TechnicalArchaeologyAssessment(
                     repository=full_name,
@@ -311,6 +367,7 @@ class AfterlifePipeline:
                     ),
                 )
             else:
+                report_stage("archaeology", AfterlifeStageState.RUNNING, full_name)
                 archaeology = await self._archaeology.inspect(
                     full_name,
                     investigation_id=investigation_id,
@@ -327,6 +384,12 @@ class AfterlifePipeline:
                 total_bytes=archaeology.inspected_bytes_count,
             )
             cand_errors.extend(archaeology.errors)
+            if not inspection_skipped:
+                report_completion(
+                    "archaeology",
+                    archaeology.partial_info.is_partial or bool(archaeology.errors),
+                    full_name,
+                )
             stage_evidence = [*history.evidence, *archaeology.evidence]
             checkpoint(evidence_so_far=stage_evidence, stage="technical_archaeology")
 
@@ -336,13 +399,7 @@ class AfterlifePipeline:
                     pypi_pkg_name = manifest.package_name
                     break
 
-            self._emit(
-                on_progress,
-                investigation_id,
-                "demand",
-                f"Evaluating surviving demand for {full_name}",
-                repository=full_name,
-            )
+            report_stage("demand", AfterlifeStageState.RUNNING, full_name)
             demand = await self._demand.assess(
                 full_name,
                 investigation_id=investigation_id,
@@ -351,16 +408,13 @@ class AfterlifePipeline:
                 pull_requests=prs or [],
             )
             cand_errors.extend(demand.errors)
+            report_completion(
+                "demand", demand.partial_info.is_partial or bool(demand.errors), full_name
+            )
             stage_evidence.extend(demand.evidence)
             checkpoint(evidence_so_far=stage_evidence, stage="surviving_demand")
 
-            self._emit(
-                on_progress,
-                investigation_id,
-                "dependencies_and_security",
-                f"Assessing dependencies, vulnerabilities, and license for {full_name}",
-                repository=full_name,
-            )
+            report_stage("dependencies_and_security", AfterlifeStageState.RUNNING, full_name)
             inventory = build_dependency_inventory(archaeology.manifests)
             dep_health: DependencyHealthAssessment = await assess_dependency_health(
                 inventory,
@@ -404,6 +458,12 @@ class AfterlifePipeline:
                 license_lookup_failed=license_lookup_failed,
             )
 
+            report_completion(
+                "dependencies_and_security",
+                bool(dep_health.errors or vuln_assessment.errors or license_lookup_failed),
+                full_name,
+            )
+            report_stage("recovery", AfterlifeStageState.RUNNING, full_name)
             recovery = assess_recovery(
                 full_name,
                 dormancy=dormancy,
@@ -414,6 +474,7 @@ class AfterlifePipeline:
                 vulnerabilities=vuln_assessment,
                 license_assessment=lic_assessment,
             )
+            report_completion("recovery", False, full_name)
 
             cand_evidence, _ = aggregate_evidence(
                 [p.evidence_record for p in candidate.provenance],
@@ -425,20 +486,22 @@ class AfterlifePipeline:
                 lic_assessment.evidence,
             )
             provider_status = {
-                "github": AfterlifeProviderStatus.QUERIED,
+                "github": AfterlifeProviderStatus.BUDGET_LIMITED
+                if any(error.code == "GITHUB_BUDGET_EXHAUSTED" for error in cand_errors)
+                else AfterlifeProviderStatus.QUERIED,
                 "pypi": _provider_status(
                     enabled=self._pypi is not None,
                     applicable=bool(pypi_pkg_name or inventory.entries),
                     has_findings=any(
                         ev.source_type == SourceType.PYPI_PACKAGE for ev in cand_evidence
                     ),
-                    failed=any(error.code.startswith("PYPI") for error in cand_errors),
+                    errors=[error for error in cand_errors if error.code.startswith("PYPI")],
                 ),
                 "osv": _provider_status(
                     enabled=self._osv is not None,
                     applicable=bool(inventory.entries),
                     has_findings=any(item.advisories for item in vuln_assessment.items),
-                    failed=bool(vuln_assessment.errors),
+                    errors=vuln_assessment.errors,
                 ),
                 "depsdev": _provider_status(
                     enabled=self._depsdev is not None,
@@ -447,7 +510,9 @@ class AfterlifePipeline:
                         for entry in inventory.entries
                     ),
                     has_findings=any(item.observed_dependency_nodes for item in dep_health.items),
-                    failed=any(error.code.startswith("DEPS_DEV") for error in dep_health.errors),
+                    errors=[
+                        error for error in dep_health.errors if error.code.startswith("DEPS_DEV")
+                    ],
                 ),
             }
             self._emit(
@@ -512,6 +577,8 @@ class AfterlifePipeline:
             request_id=request.request_id,
             status=status,
             discovery=discovery_res,
+            diagnostics=self._diagnostics(coordinator),
+            discovery_provider_status=AfterlifeProviderStatus.QUERIED,
             candidate_reports=reports,
             evidence=aggregated_evidence,
             unknowns=list(dict.fromkeys(all_unknowns)),
@@ -534,6 +601,7 @@ class AfterlifePipeline:
         request: InvestigationRequest,
         *,
         on_progress: ProgressCallback | None = None,
+        on_details: Callable[[AfterlifeInvestigationOutput], None] | None = None,
     ) -> InvestigationResult:
         """Execute a bounded AFTERLIFE investigation and return a shared InvestigationResult."""
         latest: AfterlifeInvestigationOutput | None = None
@@ -548,10 +616,11 @@ class AfterlifePipeline:
             )
         except asyncio.CancelledError as exc:
             if latest is not None and latest.evidence:
+                output = latest.model_copy(update={"completed_at": utc_now()})
+                if on_details is not None:
+                    on_details(output)
                 raise AfterlifeInvestigationCancelled(
-                    to_shared_investigation_result(
-                        request, latest.model_copy(update={"completed_at": utc_now()})
-                    )
+                    to_shared_investigation_result(request, output)
                 ) from exc
             raise
         except Exception as exc:
@@ -569,4 +638,7 @@ class AfterlifePipeline:
                 errors=[err],
                 completed_at=utc_now(),
             )
-        return to_shared_investigation_result(request, output)
+        result = to_shared_investigation_result(request, output)
+        if on_details is not None:
+            on_details(output)
+        return result

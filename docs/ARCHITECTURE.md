@@ -56,9 +56,14 @@ InvestigationResult ──► SQLite Memory (reexist.memory), dossier rendering 
 ### Planned (Not Yet Implemented)
 
 - **Additional ecosystem coverage**: Non-Python manifest analysis.
-- **Rendering**: Dossier generation and a shared terminal renderer.
+- **Rendering**: Shared dossier generation.
 
 ## Standalone investigation lifecycle
+
+The Argparse CLI uses Rich to display standalone AFTERLIFE results, progress,
+provider diagnostics and local history. The shared presentation components can
+render typed results from future command handlers.
+[Terminal presentation](integration/TERMINAL_PRESENTATION.md)
 
 The CLI and programmatic callers can use `open_investigation_pipeline()` to compose GitHub, PyPI, OSV and deps.dev for a single investigation. An asynchronous exit stack closes successfully opened clients after completion, failure or cancellation. The callers supplying existing clients directly own the lifecycle and accounting of those clients.
 
