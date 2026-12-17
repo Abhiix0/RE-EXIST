@@ -139,4 +139,5 @@ Branch `feat/rich-cli` starts at `b2648c7` (A16 and B13 present, 15 commits ahea
 | A17.01 | Locked sync, Rich import, Ruff lint and format, strict mypy and full pytest. | `chore(cli): add Rich terminal rendering dependency` |
 | A17.02 | Literal Rich panel smoke test and full regression checks. | `feat(cli): establish reusable terminal presentation system` |
 | A17.03 | Help, alias, and argument error regression tests plus full verification. | `feat(cli): improve command help and navigation` |
+| A17.04 | Reported stage transitions, redirected output and cancellation coverage plus full verification. | `feat(cli): render live investigation stage progress` |
 | Checkpoint updates | Pending | |

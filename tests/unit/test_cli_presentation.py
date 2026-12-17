@@ -17,3 +17,31 @@ def test_presentation_renders_literal_text_and_named_styles() -> None:
     assert "[bold]literal[/bold]" in output
     assert "AFTERLIFE" in output
     assert "\x1b" not in output
+
+
+def test_progress_reports_observed_stage_states_with_plain_diagnostics() -> None:
+    from reexist.afterlife.investigation.models import AfterlifeProgressEvent, AfterlifeStageState
+    from reexist.cli.presentation.progress import InvestigationProgress
+    from reexist.models import InvestigationStatus
+
+    stream = StringIO()
+    progress = InvestigationProgress(make_console(file=stream, width=80))
+    with progress.display():
+        for stage, state in (
+            ("discovery", AfterlifeStageState.RUNNING),
+            ("discovery", AfterlifeStageState.PARTIAL),
+            ("history_and_dormancy", AfterlifeStageState.RUNNING),
+        ):
+            progress.record(
+                AfterlifeProgressEvent(
+                    investigation_id="lookup", stage=stage, message=stage, state=state
+                )
+            )
+        progress.finish(InvestigationStatus.CANCELLED)
+    output = stream.getvalue()
+    assert "Repository discovery | partial" in output
+    assert "History and maintenance | cancelled" in output
+    assert "Static inspection | skipped" in output
+    assert "Elapsed " in output
+    assert "Requests" not in output
+    assert "\x1b" not in output

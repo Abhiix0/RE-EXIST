@@ -14,6 +14,7 @@ from reexist.afterlife.dependencies import DependencyHealthAssessment, Vulnerabi
 from reexist.afterlife.discovery import DiscoveryResult
 from reexist.afterlife.dormancy import DormancyAssessment
 from reexist.afterlife.history import HistoricalAssessment
+from reexist.afterlife.investigation.budget import BudgetSnapshot
 from reexist.afterlife.licensing import LicenseAssessment
 from reexist.afterlife.recovery import RecoveryAssessment
 from reexist.models import (
@@ -28,6 +29,18 @@ from reexist.models import (
 )
 
 
+class AfterlifeStageState(StrEnum):
+    """Observed execution state of an AFTERLIFE stage."""
+
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    SKIPPED = "skipped"
+    PARTIAL = "partial"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
 class AfterlifeProgressEvent(ReexistBaseModel):
     """Structured progress update emitted during an AFTERLIFE investigation."""
 
@@ -36,6 +49,8 @@ class AfterlifeProgressEvent(ReexistBaseModel):
     repository: str | None = Field(default=None)
     message: str = Field(min_length=1)
     timestamp: AwareDatetime = Field(default_factory=utc_now)
+    state: AfterlifeStageState = AfterlifeStageState.RUNNING
+    budget: BudgetSnapshot | None = None
 
 
 class AfterlifeProviderStatus(StrEnum):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import sys
 from contextlib import ExitStack
@@ -18,11 +19,11 @@ from reexist.afterlife.discovery import (
 )
 from reexist.afterlife.investigation import (
     AfterlifeInvestigationCancelled,
-    AfterlifeProgressEvent,
     open_investigation_pipeline,
 )
 from reexist.cli.app import DiscoveryFactory, PipelineFactory
-from reexist.cli.presentation import terminal_text
+from reexist.cli.presentation import make_console, terminal_text
+from reexist.cli.presentation.progress import InvestigationProgress
 from reexist.intelligence.depsdev import DepsDevConfig
 from reexist.intelligence.github import GitHubConfig
 from reexist.intelligence.osv import OSVConfig
@@ -61,10 +62,7 @@ async def run_investigate_command(
         ),
     )
 
-    def on_progress(event: AfterlifeProgressEvent) -> None:
-        if not args.json_output:
-            print(terminal_text(f"[{event.stage}] {event.message}"), file=sys.stderr)
-
+    progress = None if args.json_output else InvestigationProgress(make_console(stderr=True))
     disabled = getattr(args, "disable_provider", ())
     with ExitStack() as resources:
         db = None
@@ -77,6 +75,8 @@ async def run_investigate_command(
         )
         if cache is not None:
             cache.purge_expired(now=utc_now() - timedelta(days=7))
+        if progress is not None:
+            resources.enter_context(progress.display())
         try:
             async with open_investigation_pipeline(
                 request,
@@ -87,11 +87,26 @@ async def run_investigate_command(
                 cache=cache,
                 pipeline_factory=pipeline_factory,
             ) as pipeline:
-                result = await pipeline.investigate(request, on_progress=on_progress)
+                result = await pipeline.investigate(
+                    request, on_progress=progress.record if progress is not None else None
+                )
         except AfterlifeInvestigationCancelled as exc:
+            if progress is not None:
+                progress.finish(InvestigationStatus.CANCELLED)
             if db is not None:
                 InvestigationRepository(db).save_result(request, exc.result)
             raise
+        except (KeyboardInterrupt, asyncio.CancelledError):
+            if progress is not None:
+                progress.finish(InvestigationStatus.CANCELLED)
+            raise
+        except Exception:
+            if progress is not None:
+                progress.finish(InvestigationStatus.FAILED)
+            raise
+
+        if progress is not None:
+            progress.finish(result.status)
 
         if db is not None:
             InvestigationRepository(db).save_result(request, result)
