@@ -178,3 +178,10 @@ def test_cli_investigate_discover_and_history_lifecycle(
     )
     disc_out = json.loads(capsys.readouterr().out)
     assert disc_out["candidates"][0]["repository"]["full_name"] == "org/cli-tool"
+
+    assert run_cli(["afterlife", "discover", "python cli"], discovery_factory=disc_factory) == 0
+    rendered = capsys.readouterr().out
+    assert "AFTERLIFE discovery" in rendered
+    assert "org/cli-tool" in rendered
+    assert "Discovery priority" in rendered
+    assert "Last push: Unknown" in rendered

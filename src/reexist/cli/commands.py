@@ -23,6 +23,7 @@ from reexist.afterlife.investigation import (
 )
 from reexist.cli.app import DiscoveryFactory, PipelineFactory
 from reexist.cli.presentation import make_console, terminal_text
+from reexist.cli.presentation.discovery import render_discovery
 from reexist.cli.presentation.progress import InvestigationProgress
 from reexist.intelligence.depsdev import DepsDevConfig
 from reexist.intelligence.github import GitHubConfig
@@ -157,31 +158,7 @@ async def run_discover_command(
     if args.json_output:
         print(result.model_dump_json(indent=2))
     else:
-        print(f"Discovery intent: {result.intent.value}")
-        print(f"Candidates found: {len(result.candidates)} (unverified discovery candidates)")
-        for cand in result.candidates:
-            repo = cand.repository
-            print(
-                terminal_text(
-                    f"- {repo.full_name} "
-                    f"[lang={repo.language or 'unknown'}, "
-                    f"discovery_priority={cand.priority_score}] "
-                    f"{repo.html_url}"
-                )
-            )
-            if cand.priority_reasons:
-                print(terminal_text(f"    why: {'; '.join(cand.priority_reasons[:3])}"))
-        if result.diagnostics.search_cap_hit:
-            print(
-                terminal_text(
-                    f"Search cap encountered in {len(result.diagnostics.partitioned_searches)} "
-                    f"strateg(ies); {result.diagnostics.partitions_executed} bounded "
-                    "date partition(s) sampled."
-                )
-            )
-        if result.partial_info.is_partial:
-            reason = result.partial_info.reason or "bounded/incomplete"
-            print(terminal_text(f"Partial discovery: {reason}"))
+        render_discovery(make_console(), result)
 
     return 1 if (not result.candidates and result.errors) else 0
 

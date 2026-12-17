@@ -140,4 +140,5 @@ Branch `feat/rich-cli` starts at `b2648c7` (A16 and B13 present, 15 commits ahea
 | A17.02 | Literal Rich panel smoke test and full regression checks. | `feat(cli): establish reusable terminal presentation system` |
 | A17.03 | Help, alias, and argument error regression tests plus full verification. | `feat(cli): improve command help and navigation` |
 | A17.04 | Reported stage transitions, redirected output and cancellation coverage plus full verification. | `feat(cli): render live investigation stage progress` |
+| A17.05 | Mocked CLI discovery renders ranking scope, identity and missing activity plus full verification. | `feat(cli): render explainable repository discovery results` |
 | Checkpoint updates | Pending | |
