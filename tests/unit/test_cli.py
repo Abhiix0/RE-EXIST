@@ -185,3 +185,25 @@ def test_cli_investigate_discover_and_history_lifecycle(
     assert "org/cli-tool" in rendered
     assert "Discovery priority" in rendered
     assert "Last push: Unknown" in rendered
+
+
+def test_human_inspection_renders_deterministic_findings(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def factory(_: GitHubClient) -> AfterlifePipeline:
+        return AfterlifePipeline(GitHubClient(http_transport=_make_gh_transport()))
+
+    assert run_cli(["afterlife", "inspect", "org/tool", "--no-save"], pipeline_factory=factory) == 0
+    output = capsys.readouterr()
+    for label in (
+        "org/tool",
+        "Maintenance",
+        "Surviving demand",
+        "Preliminary strategy",
+        "Feasibility",
+        "Static inspection",
+        "License",
+        "Evidence records",
+    ):
+        assert label in output.out
+    assert "Elapsed " in output.err

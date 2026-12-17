@@ -565,6 +565,7 @@ class AfterlifePipeline:
         request: InvestigationRequest,
         *,
         on_progress: ProgressCallback | None = None,
+        on_details: Callable[[AfterlifeInvestigationOutput], None] | None = None,
     ) -> InvestigationResult:
         """Execute a bounded AFTERLIFE investigation and return a shared InvestigationResult."""
         latest: AfterlifeInvestigationOutput | None = None
@@ -600,4 +601,7 @@ class AfterlifePipeline:
                 errors=[err],
                 completed_at=utc_now(),
             )
-        return to_shared_investigation_result(request, output)
+        result = to_shared_investigation_result(request, output)
+        if on_details is not None:
+            on_details(output)
+        return result

@@ -19,11 +19,13 @@ from reexist.afterlife.discovery import (
 )
 from reexist.afterlife.investigation import (
     AfterlifeInvestigationCancelled,
+    AfterlifeInvestigationOutput,
     open_investigation_pipeline,
 )
 from reexist.cli.app import DiscoveryFactory, PipelineFactory
 from reexist.cli.presentation import make_console, terminal_text
 from reexist.cli.presentation.discovery import render_discovery
+from reexist.cli.presentation.investigation import render_investigation
 from reexist.cli.presentation.progress import InvestigationProgress
 from reexist.intelligence.depsdev import DepsDevConfig
 from reexist.intelligence.github import GitHubConfig
@@ -64,6 +66,12 @@ async def run_investigate_command(
     )
 
     progress = None if args.json_output else InvestigationProgress(make_console(stderr=True))
+    details: AfterlifeInvestigationOutput | None = None
+
+    def capture_details(output: AfterlifeInvestigationOutput) -> None:
+        nonlocal details
+        details = output
+
     disabled = getattr(args, "disable_provider", ())
     with ExitStack() as resources:
         db = None
@@ -88,9 +96,12 @@ async def run_investigate_command(
                 cache=cache,
                 pipeline_factory=pipeline_factory,
             ) as pipeline:
-                result = await pipeline.investigate(
-                    request, on_progress=progress.record if progress is not None else None
-                )
+                if progress is None:
+                    result = await pipeline.investigate(request)
+                else:
+                    result = await pipeline.investigate(
+                        request, on_progress=progress.record, on_details=capture_details
+                    )
         except AfterlifeInvestigationCancelled as exc:
             if progress is not None:
                 progress.finish(InvestigationStatus.CANCELLED)
@@ -115,17 +126,9 @@ async def run_investigate_command(
     if args.json_output:
         print(result.model_dump_json(indent=2))
     else:
-        print(terminal_text(f"Investigation ID: {result.investigation_id}"))
-        print(f"Status:           {result.status.value}")
-        print(f"Verdict:          {result.verdict.value if result.verdict else 'none'}")
-        print(terminal_text(f"Summary:          {result.summary}"))
-        print(f"Evidence count:   {len(result.evidence)}")
-        if result.unknowns:
-            print(f"Open unknowns:    {len(result.unknowns)}")
-        if result.errors:
-            print(f"Errors:           {len(result.errors)}")
-            for error in result.errors:
-                print(terminal_text(f"  {error.component}: {error.code}"))
+        render_investigation(
+            make_console(), result, repository=request.target_repository, details=details
+        )
 
     return 1 if result.status == InvestigationStatus.FAILED else 0
 
