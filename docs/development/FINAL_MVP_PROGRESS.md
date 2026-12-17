@@ -8,7 +8,7 @@ urllib3 SOCKS dependency warning. Checks used the temporary uv cache and a
 workspace-local pytest base directory. F00.02 required zero source fixes.
 
 Phases proceed in order. Each phase depends on the preceding acceptance checks.
-The next implementation checkpoint is J00.01. Commit subjects and hashes in Git
+The next implementation checkpoint is J01.01. Commit subjects and hashes in Git
 identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 
 | Checkpoint | Status | Scope | Verification and commit |
@@ -20,7 +20,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | J00.02 | Completed | Strategy assessments | Eligibility, effort, confidence, and optional scoring retained · feat(core): define strategy-specific assessment contracts |
 | J00.03 | Completed | Evidence integrity | Validate ID, URL and type before scoring, confidence or verdict attribution · fix(evidence): enforce complete evidence reference integrity |
 | J00.04 | Completed | Execution contracts | Document parent ownership, bounded children and parent-only persistence · docs(core): establish cross-lifecycle execution contracts |
-| J00.05 | Pending | Contract verification | — |
+| J00.05 | Completed | Contract verification | Legacy records roundtrip with empty optional fields. Run full phase gates · test(core): verify cross-lifecycle contract compatibility |
 | J01.01 | Pending | Problem-to-repository discovery | — |
 | J01.02 | Pending | Relationship validation | — |
 | J01.03 | Pending | Recovery candidates | — |

@@ -37,3 +37,19 @@ def test_strategy_assessment_preserves_blockers_without_requiring_a_score() -> N
     assert StrategyAssessment.model_validate_json(assessment.model_dump_json()) == assessment
     with pytest.raises(ValidationError, match="cannot have hard blockers"):
         StrategyAssessment.model_validate({**payload, "applicability": "eligible"})
+
+
+def test_legacy_investigation_results_default_to_no_comparison_details() -> None:
+    from reexist.models import InvestigationResult
+
+    legacy = {
+        "request_id": "legacy",
+        "mode": "afterlife",
+        "status": "partial",
+        "summary": "Only maintenance findings were available.",
+        "partial_info": {"is_partial": True},
+    }
+    result = InvestigationResult.model_validate(legacy)
+    assert result.cross_lifecycle is None
+    assert result.strategy_assessments == []
+    assert InvestigationResult.model_validate_json(result.model_dump_json()) == result
