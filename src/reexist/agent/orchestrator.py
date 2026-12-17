@@ -21,7 +21,7 @@ from contextlib import AbstractAsyncContextManager
 from typing import TYPE_CHECKING
 
 from reexist.agent.exceptions import OrchestrationError
-from reexist.agent.synthesis import CrossEvidenceSynthesizer
+from reexist.agent.synthesis import CrossEvidenceSynthesizer, reconcile_evidence
 from reexist.models import (
     ConfidenceAssessment,
     ConfidenceLevel,
@@ -301,7 +301,7 @@ class AgentOrchestrator:
             status = InvestigationStatus.PARTIAL
 
         merged_started_at = min(bl_result.started_at, al_result.started_at)
-        evidence = {item.evidence_id: item for r in results.values() for item in r.evidence}
+        evidence, evidence_unknowns = reconcile_evidence(r.evidence for r in results.values())
         verdict = bl_result.verdict or al_result.verdict
         if verdict is None and status is InvestigationStatus.COMPLETED:
             verdict = UnifiedVerdict.INVESTIGATE
@@ -321,9 +321,9 @@ class AgentOrchestrator:
             confidence=min(
                 bl_result.confidence, al_result.confidence, key=_CONFIDENCE_ORDER.__getitem__
             ),
-            evidence=list(evidence.values()),
+            evidence=evidence,
             errors=errors,
-            unknowns=[*bl_result.unknowns, *al_result.unknowns],
+            unknowns=[*bl_result.unknowns, *al_result.unknowns, *evidence_unknowns],
             risks=[*bl_result.risks, *al_result.risks],
             alternatives=[*bl_result.alternatives, *al_result.alternatives],
             beforelife_assessment=bl_result.beforelife_assessment,
