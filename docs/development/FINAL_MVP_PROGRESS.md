@@ -60,7 +60,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | B17.06 | Blocked | Ollama | No local endpoint and model was configured · docs(evaluation): record Ollama live verification constraints |
 | B17.07 | Completed | Security | Reject credentials in HTTP URLs, unchecked redirects and misattributed dossier confirmations · fix(security): harden research and agent execution boundaries |
 | B17.08 | Completed | Lifecycle tests | Cap combined candidate slots and verify bounded CLI and dossier replay · fix(core): enforce aggregate candidate allocations |
-| B17.09 | Pending | Live evaluation | — |
+| B17.09 | Completed | Live evaluation | Three anonymous GitHub tests passed and two bounded production checks recorded · docs(evaluation): record bounded real-world provider findings |
 | B17.10 | Pending | Intelligence report | — |
 | A19.01 | Pending | PRD reconciliation | — |
 | A19.02 | Pending | Distributions | — |
