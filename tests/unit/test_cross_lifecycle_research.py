@@ -55,3 +55,114 @@ async def test_repository_research_preserves_archived_candidate_within_request_l
     assert result.discovery.relationships[0].status is RelationshipStatus.PLAUSIBLE
     assert result.evidence
     assert result.discovery.maintained_alternatives == []
+
+
+@pytest.mark.asyncio
+async def test_repository_seed_follows_current_problem_to_a_maintained_successor() -> None:
+    from base64 import b64encode
+    from datetime import UTC, datetime
+
+    from test_problem_hypothesis import historic_report
+
+    from reexist.afterlife.history.successors import ForkCandidate, ForkClassification
+    from reexist.models import InvestigationMode, InvestigationResult
+    from reexist.models.cross_lifecycle import SurvivingProblemStatus
+
+    # The original was abandoned, but the current report and successor are independent sources.
+    report = historic_report()
+    assert report.history is not None
+    report.history.successors = report.history.successors.model_copy(
+        update={
+            "candidates": [
+                ForkCandidate(
+                    full_name="This project moved to org/maintained.",
+                    classification=ForkClassification.EXPLICIT_SUCCESSOR,
+                    rationale="Upstream documentation links to a successor.",
+                )
+            ]
+        }
+    )
+    paths: list[str] = []
+    as_of = datetime(2026, 1, 1, tzinfo=UTC)
+    evidence_time = datetime(2025, 12, 15, tzinfo=UTC)
+
+    def fixture(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        if request.url.path.endswith("/readme"):
+            text = b"This tool can detect lockfile drift before CI builds."
+            return httpx.Response(
+                200,
+                json={
+                    "name": "README.md",
+                    "path": "README.md",
+                    "sha": "abcd1234",
+                    "size": len(text),
+                    "type": "file",
+                    "encoding": "base64",
+                    "content": b64encode(text).decode("ascii"),
+                    "html_url": "https://github.com/org/maintained/blob/main/README.md",
+                },
+            )
+        if request.url.path.endswith("/commits"):
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "sha": "abcdef1234",
+                        "author": {"login": "maintainer"},
+                        "commit": {
+                            "message": "Improve lockfile comparisons",
+                            "author": {"name": "Maintainer", "date": evidence_time.isoformat()},
+                        },
+                    }
+                ],
+            )
+        return httpx.Response(
+            200,
+            json={
+                "id": 99,
+                "owner": {"login": "org"},
+                "name": "maintained",
+                "full_name": "org/maintained",
+                "html_url": "https://github.com/org/maintained",
+                "default_branch": "main",
+                "created_at": "2020-01-01T00:00:00Z",
+                "updated_at": evidence_time.isoformat(),
+                "pushed_at": evidence_time.isoformat(),
+            },
+        )
+
+    async def investigate(child: InvestigationRequest) -> InvestigationResult:
+        assert child.mode is InvestigationMode.BEFORELIFE
+        assert child.objective == "Detect lockfile drift before CI builds."
+        assert child.budget.max_requests == 7
+        result = problem_result()
+        result.evidence[0].published_at = evidence_time
+        return result
+
+    problem_request = InvestigationRequest(
+        mode="compare", objective="Compare", created_at=as_of, budget={"max_requests": 7}
+    )
+    repository_request = problem_request.model_copy(
+        update={
+            "budget": problem_request.budget.model_copy(
+                update={"max_requests": 3, "max_candidates": 1}
+            )
+        }
+    )
+    async with GitHubClient(GitHubConfig(), http_transport=httpx.MockTransport(fixture)) as gh:
+        discovery, findings = await CrossLifecycleRepositoryResearch(
+            gh
+        ).research_repository_problem(repository_request, problem_request, report, investigate)
+
+    assert findings is not None
+    assert paths == [
+        "/repos/org/maintained",
+        "/repos/org/maintained/readme",
+        "/repos/org/maintained/commits",
+    ]
+    assert discovery.discovery.relationships[0].surviving_problem is SurvivingProblemStatus.CURRENT
+    assert discovery.discovery.relationships[1].status is RelationshipStatus.CONFIRMED
+    assert [item.repository for item in discovery.discovery.maintained_alternatives] == [
+        "org/maintained"
+    ]

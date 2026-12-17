@@ -8,7 +8,7 @@ urllib3 SOCKS dependency warning. Checks used the temporary uv cache and a
 workspace-local pytest base directory. F00.02 required zero source fixes.
 
 Phases proceed in order. Each phase depends on the preceding acceptance checks.
-The next implementation checkpoint is J01.01. Commit subjects and hashes in Git
+The next implementation checkpoint is J02.01. Commit subjects and hashes in Git
 identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 
 | Checkpoint | Status | Scope | Verification and commit |
@@ -28,7 +28,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | J01.05 | Completed | Repository-to-problem discovery | Derive sourced workflow hypotheses from observed repository purpose · feat(intelligence): identify underlying problems behind existing software |
 | J01.06 | Completed | Surviving demand | Use repository purpose as the BEFORELIFE objective and validate dated evidence · feat(beforelife): validate surviving software problem demand |
 | J01.07 | Completed | Bounded coordination | Research scoped repository and problem leads, deduplicate candidates, preserve partial diagnostics · feat(intelligence): coordinate bounded bidirectional opportunity discovery |
-| J01.08 | Pending | Discovery evaluation | — |
+| J01.08 | Completed | Discovery evaluation | Exercised the research services with deterministic HTTP fixtures · test(intelligence): verify bidirectional opportunity discovery |
 | J02.01 | Pending | Evidence reconciliation | — |
 | J02.02 | Pending | Strategy evaluation | — |
 | J02.03 | Pending | Eligibility | — |
