@@ -140,6 +140,30 @@ def test_dossier_reconciles_duplicates_conflicts_and_wrong_source_tuples() -> No
     assert len(result.evidence) == 6
 
 
+def test_markdown_is_deterministic_and_escapes_untrusted_source_text() -> None:
+    from tests.fixtures import make_completed_result
+
+    from reexist.dossiers import assemble_dossier, render_markdown
+    from reexist.models import ScoreBreakdown
+
+    result = make_completed_result(score_breakdown=ScoreBreakdown(demand_evidence_score=70))
+    result.summary = "Review\n# unexpected heading <img src=x> [jump](javascript:example)\u202e"
+    result.evidence[0].extract = "Reference https://public.example/source?token=example-secret"
+    dossier = assemble_dossier(result)
+    markdown = render_markdown(dossier)
+    assert render_markdown(dossier) == markdown
+    assert "Preliminary proposal" in markdown
+    assert "Demand evidence · 25% weight** — 70/100" in markdown
+    assert "2026-12-09T10:00:00+00:00" in markdown
+    assert "https://github.com/example-org/dormant-tool/issues/42" in markdown
+    assert "ev-001" in markdown
+    assert "example-secret" not in markdown
+    assert "<img" not in markdown
+    assert "\n# unexpected" not in markdown
+    assert "[jump](javascript" not in markdown
+    assert "\u202e" not in markdown
+
+
 def test_common_assembly_preserves_assessment_authority_without_rescoring() -> None:
     from tests.fixtures import make_completed_result
 
