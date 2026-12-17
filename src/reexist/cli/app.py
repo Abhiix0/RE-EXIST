@@ -26,6 +26,7 @@ from reexist.cli.product import (
     research_request,
     run_research,
 )
+from reexist.cli.profile_commands import register_profile, run_profile
 from reexist.intelligence.github import GitHubClient, GitHubConfig
 from reexist.intelligence.github.models import parse_repo_slug
 from reexist.memory import InvestigationRepository, SQLiteDatabase
@@ -91,6 +92,7 @@ def build_parser() -> argparse.ArgumentParser:
     register_beforelife(subparsers)
     register_comparison(subparsers)
     register_dossier(subparsers)
+    register_profile(subparsers)
 
     # afterlife group
     afterlife_parser = subparsers.add_parser(
@@ -223,6 +225,8 @@ def run_cli(
         return 0
 
     try:
+        if args.command == "profile":
+            return run_profile(args)
         if args.command == "dossier":
             return run_dossier(args)
         if args.command == "compare":

@@ -15,8 +15,8 @@ def test_sqlite_database_applies_migrations_idempotently(tmp_path: Path) -> None
     try:
         v1 = db.initialize()
         v2 = db.initialize()
-        assert v1 == 3
-        assert v2 == 3
+        assert v1 == 4
+        assert v2 == 4
         conn = db.connect()
         tables = {
             row["name"]
@@ -31,6 +31,7 @@ def test_sqlite_database_applies_migrations_idempotently(tmp_path: Path) -> None
             "candidates",
             "provider_cache",
             "feedback",
+            "developer_profile",
         }.issubset(tables)
     finally:
         db.close()

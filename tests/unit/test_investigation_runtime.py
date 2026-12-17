@@ -199,7 +199,7 @@ def test_foundation_details_roundtrip_across_v2_upgrade_without_duplicate_row(
             )
         db.close()
         monkeypatch.setattr(database, "MIGRATIONS", migrations)
-        assert db.initialize() == 3
+        assert db.initialize() == 4
         assert repository.get_result(result.investigation_id) == result
         assert repository.get_details_json(result.investigation_id) is None
         details = FoundationDetails(

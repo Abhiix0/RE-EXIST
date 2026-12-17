@@ -131,3 +131,15 @@ def test_dossier_exports_saved_record_as_json_and_markdown(tmp_path, capsys) -> 
     assert report["objective"] == original.objective
     assert run_cli([*command, "--format", "markdown"]) == 0
     assert "There is limited evidence." in capsys.readouterr().out
+
+
+def test_profile_edit_preserves_history_independent_preferences(tmp_path, capsys) -> None:
+    base = ["--db-path", str(tmp_path / "profiles.db"), "--json", "profile"]
+    assert run_cli([*base, "set", "--language", "Python", "--hours-per-week", "4"]) == 0
+    assert json.loads(capsys.readouterr().out)["hours_per_week"] == 4
+    assert run_cli([*base, "set", "--interest", "Developer tooling"]) == 0
+    capsys.readouterr()
+    assert run_cli([*base, "show"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["languages"] == ["Python"]
+    assert data["interests"] == ["Developer tooling"]
