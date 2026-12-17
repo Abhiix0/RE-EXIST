@@ -50,7 +50,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | A18.06 | Completed | Preferences | Store local preference fields through versioned migration 4 · feat(config): implement local developer opportunity preferences |
 | A18.07 | Completed | Feedback | Record and retrieve explicit feedback with the existing local store · feat(memory): implement explicit opportunity feedback |
 | A18.08 | Completed | Diagnostics | Show configuration and credential presence with no authenticated requests · feat(cli): add unified configuration diagnostics |
-| A18.09 | Pending | Terminal and JSON | — |
+| A18.09 | Completed | Terminal and JSON | Run actual module entry, help and config JSON with NO_COLOR and redirected output · test(cli): verify complete unified terminal workflows |
 | A18.10 | Pending | CLI documentation | — |
 | B17.01 | Pending | Dataset | — |
 | B17.02 | Pending | Scoring calibration | — |

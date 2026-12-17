@@ -188,3 +188,45 @@ def test_config_reports_credential_presence_without_values(monkeypatch, capsys) 
     assert config["providers"]["github_rest"] == "credential present"
     assert config["inference"]["provider"] == "groq"
     assert "credential present" in config["inference"]["status"]
+
+
+def test_public_cli_command_help_and_configuration_json(tmp_path, monkeypatch) -> None:
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.setenv("COLUMNS", "46")
+    monkeypatch.delenv("REEXIST_LLM_PROVIDER", raising=False)
+    monkeypatch.delenv("REEXIST_LLM_MODEL", raising=False)
+    monkeypatch.delenv("REEXIST_LLM_API_KEY", raising=False)
+    monkeypatch.delenv("REEXIST_LLM_BASE_URL", raising=False)
+
+    entrypoint = Path(sys.executable).with_name("reexist.exe" if os.name == "nt" else "reexist")
+
+    def cli(*args):
+        return subprocess.run(
+            [str(entrypoint), *args],
+            cwd=tmp_path,
+            capture_output=True,
+            timeout=20,
+            check=True,
+            text=True,
+            env=os.environ.copy(),
+        )
+
+    help_result = cli("--help")
+    for command in (
+        "beforelife",
+        "afterlife",
+        "compare",
+        "explore",
+        "dossier",
+        "profile",
+        "feedback",
+    ):
+        assert command in help_result.stdout
+    diagnostics = cli("config", "--json")
+    assert "\x1b" not in diagnostics.stdout
+    assert json.loads(diagnostics.stdout)["inference"]["status"] == "deterministic mode"
