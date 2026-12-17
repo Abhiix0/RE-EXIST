@@ -164,6 +164,63 @@ def test_markdown_is_deterministic_and_escapes_untrusted_source_text() -> None:
     assert "\u202e" not in markdown
 
 
+def test_json_redacts_credentials_and_keeps_evidence_references_valid() -> None:
+    import json
+
+    from tests.fixtures import make_completed_result
+
+    from reexist.dossiers import assemble_dossier, render_json
+    from reexist.models import InvestigationError
+
+    raw_url = (
+        "https://example-user:example-password@example.org/issue"
+        "?access_token=example-query-secret&view=raw#token=example-fragment-secret"
+    )
+    result = make_completed_result()
+    record = result.evidence[0]
+    record = type(record).model_validate(
+        {
+            **record.model_dump(mode="json"),
+            "source_url": raw_url,
+            "claim": "Unicode claim 雪",
+        }
+    )
+    result.evidence = [record]
+    assert result.feasibility is not None
+    result.feasibility.evidence_refs = [record.to_reference()]
+    result.alternatives = []
+    result.errors.append(
+        InvestigationError(
+            code="TEST_PROVIDER_ERROR",
+            component="fixture",
+            message="Internal response example-private-body.",
+            details={"token": "example-private-config"},
+        )
+    )
+
+    dossier = assemble_dossier(result)
+    payload = render_json(dossier)
+    assert render_json(dossier) == payload
+    parsed = OpportunityDossier.model_validate(json.loads(payload))
+    assert parsed.schema_version == 1
+    assert parsed.evidence[0].claim == "Unicode claim 雪"
+    assert parsed.evidence[0].retrieved_at == record.retrieved_at
+    assert parsed.feasibility is not None
+    assert parsed.feasibility.evidence_refs == [parsed.evidence[0].to_reference()]
+    assert "view=raw" in str(parsed.evidence[0].source_url)
+    assert "TEST_PROVIDER_ERROR" in payload
+    for secret in (
+        "example-user",
+        "example-password",
+        "example-query-secret",
+        "example-fragment-secret",
+        "example-private-body",
+        "example-private-config",
+    ):
+        assert secret not in payload
+    assert str(dossier.evidence[0].source_url) == raw_url
+
+
 def test_common_assembly_preserves_assessment_authority_without_rescoring() -> None:
     from tests.fixtures import make_completed_result
 
