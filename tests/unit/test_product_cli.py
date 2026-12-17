@@ -143,3 +143,34 @@ def test_profile_edit_preserves_history_independent_preferences(tmp_path, capsys
     data = json.loads(capsys.readouterr().out)
     assert data["languages"] == ["Python"]
     assert data["interests"] == ["Developer tooling"]
+
+
+def test_feedback_is_explicit_and_keeps_saved_result_unchanged(tmp_path, capsys) -> None:
+    from reexist.memory import InvestigationRepository, SQLiteDatabase
+    from reexist.models import InvestigationRequest
+
+    path = tmp_path / "feedback.sqlite3"
+    database = SQLiteDatabase(path)
+    database.initialize()
+    request = InvestigationRequest(mode="beforelife", objective="Research feedback")
+    result = InvestigationResult.model_validate(
+        {
+            "request_id": request.request_id,
+            "mode": request.mode,
+            "status": "partial",
+            "summary": "Several open questions remain.",
+            "partial_info": {"is_partial": True},
+        }
+    )
+    repository = InvestigationRepository(database)
+    repository.save_result(request, result)
+    database.close()
+    command = ["--db-path", str(path), "--json", "feedback", result.investigation_id]
+    assert run_cli([*command, "--comment", "Try a smaller scope.", "--rating", "3"]) == 0
+    capsys.readouterr()
+    assert run_cli([*command, "--list"]) == 0
+    feedback = json.loads(capsys.readouterr().out)
+    assert feedback[0]["comment"] == "Try a smaller scope."
+    assert feedback[0]["rating"] == 3
+    assert repository.get_result(result.investigation_id) == result
+    database.close()

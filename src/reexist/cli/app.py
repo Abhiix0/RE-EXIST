@@ -19,6 +19,7 @@ from reexist import __version__
 from reexist.afterlife.discovery import DiscoveryIntent, RepositoryDiscoveryService
 from reexist.afterlife.investigation import AfterlifePipeline
 from reexist.cli.dossier_commands import register_dossier, run_dossier
+from reexist.cli.feedback_commands import register_feedback, run_feedback
 from reexist.cli.presentation import make_console, terminal_text, text
 from reexist.cli.product import (
     register_beforelife,
@@ -93,6 +94,7 @@ def build_parser() -> argparse.ArgumentParser:
     register_comparison(subparsers)
     register_dossier(subparsers)
     register_profile(subparsers)
+    register_feedback(subparsers)
 
     # afterlife group
     afterlife_parser = subparsers.add_parser(
@@ -225,6 +227,8 @@ def run_cli(
         return 0
 
     try:
+        if args.command == "feedback":
+            return run_feedback(args)
         if args.command == "profile":
             return run_profile(args)
         if args.command == "dossier":

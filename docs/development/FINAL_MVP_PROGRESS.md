@@ -48,7 +48,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | A18.04 | Completed | EXPLORE and COMPARE | Give the linked runtime both objective and saved-investigation entry points · feat(cli): expose cross-lifecycle exploration and comparison |
 | A18.05 | Completed | Dossiers | Show and export saved dossiers with no repeat provider activity · feat(cli): integrate unified opportunity dossier workflows |
 | A18.06 | Completed | Preferences | Store local preference fields through versioned migration 4 · feat(config): implement local developer opportunity preferences |
-| A18.07 | Pending | Feedback | — |
+| A18.07 | Completed | Feedback | Record and retrieve explicit feedback with the existing local store · feat(memory): implement explicit opportunity feedback |
 | A18.08 | Pending | Diagnostics | — |
 | A18.09 | Pending | Terminal and JSON | — |
 | A18.10 | Pending | CLI documentation | — |
