@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
 import httpx
 
@@ -69,6 +69,30 @@ class InvestigationRuntime:
             update={"request_budget": min(request.budget.max_requests, self.github.request_budget)}
         )
 
+    def open_recovery_pipeline(
+        self,
+        request: InvestigationRequest,
+        *,
+        pipeline_factory: Callable[[GitHubClient], AfterlifePipeline] | None = None,
+        request_tracker: RequestBudgetTracker | None = None,
+        shared_response_budget: ResponseByteBudget | None = None,
+        investigation_deadline: float | None = None,
+    ) -> AbstractAsyncContextManager[AfterlifePipeline]:
+        """Open shared AFTERLIFE provider configuration for standalone and agent callers."""
+        return open_investigation_pipeline(
+            request,
+            github=self._github_for(request),
+            pypi=None if "pypi" in self.disabled_providers else PyPIConfig(),
+            osv=None if "osv" in self.disabled_providers else OSVConfig(),
+            depsdev=None if "depsdev" in self.disabled_providers else DepsDevConfig(),
+            cache=self.cache,
+            transport_factory=self.transport_factory,
+            pipeline_factory=pipeline_factory,
+            request_tracker=request_tracker,
+            shared_response_budget=shared_response_budget,
+            investigation_deadline=investigation_deadline,
+        )
+
     async def investigate(
         self,
         request: InvestigationRequest,
@@ -111,14 +135,8 @@ class InvestigationRuntime:
 
         @asynccontextmanager
         async def afterlife(child: InvestigationRequest) -> AsyncIterator[AfterlifePipeline]:
-            async with open_investigation_pipeline(
+            async with self.open_recovery_pipeline(
                 child,
-                github=self._github_for(child),
-                pypi=None if "pypi" in self.disabled_providers else PyPIConfig(),
-                osv=None if "osv" in self.disabled_providers else OSVConfig(),
-                depsdev=None if "depsdev" in self.disabled_providers else DepsDevConfig(),
-                cache=self.cache,
-                transport_factory=self.transport_factory,
                 request_tracker=allocation(child),
                 shared_response_budget=response_budget,
                 investigation_deadline=deadline,

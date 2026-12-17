@@ -42,7 +42,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | J03.04 | Completed | Detailed persistence | Migration 3 stores typed foundation details alongside the parent result and evidence · feat(memory): persist complete cross-foundation investigation results |
 | J03.05 | Completed | History and regeneration | Regenerate dossiers from original requests, results and snapshots without opening providers · feat(memory): unify investigation history and dossier regeneration |
 | J03.06 | Completed | Runtime evaluation | Fixture-backed checks of nested limits, cleanup, migration and dossier regeneration · test(core): verify unified investigation runtime integration |
-| A18.01 | Pending | Command architecture | — |
+| A18.01 | Completed | Command architecture | Route standalone recovery through the same production provider composition · feat(cli): establish unified product command architecture |
 | A18.02 | Pending | BEFORELIFE | — |
 | A18.03 | Pending | Shared agent | — |
 | A18.04 | Pending | EXPLORE and COMPARE | — |
