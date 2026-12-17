@@ -1,5 +1,6 @@
 """Identify candidates from historical successors and verified active alternatives."""
 
+import re
 from collections.abc import Iterable
 
 from reexist.afterlife.history.successors import ForkClassification, SuccessorAnalysis
@@ -9,6 +10,12 @@ from reexist.models.cross_lifecycle import (
     OpportunityRelationship,
     RelationshipStatus,
     RepositoryImplementation,
+)
+
+_STATED_TARGET = re.compile(
+    r"(?:moved to|replaced by|superseded by)\s+`?(?:https://github\.com/)?"
+    r"(?P<slug>[\w.-]+/[\w.-]+)",
+    re.IGNORECASE,
 )
 
 
@@ -22,7 +29,9 @@ def successor_targets(history: SuccessorAnalysis) -> list[str]:
         }:
             continue
         value = candidate.full_name
-        if candidate.html_url and candidate.html_url.host == "github.com":
+        if stated := _STATED_TARGET.search(value):
+            value = stated["slug"].rstrip(".")
+        elif candidate.html_url and candidate.html_url.host == "github.com":
             value = (candidate.html_url.path or "").strip("/")
         try:
             owner, repo = parse_repo_slug(value)

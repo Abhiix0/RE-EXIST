@@ -27,7 +27,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | J01.04 | Completed | Maintained alternatives | Separate historical successor leads from active and documented workflow matches · feat(intelligence): identify maintained cross-lifecycle alternatives |
 | J01.05 | Completed | Repository-to-problem discovery | Derive sourced workflow hypotheses from observed repository purpose · feat(intelligence): identify underlying problems behind existing software |
 | J01.06 | Completed | Surviving demand | Use repository purpose as the BEFORELIFE objective and validate dated evidence · feat(beforelife): validate surviving software problem demand |
-| J01.07 | Pending | Bounded coordination | — |
+| J01.07 | Completed | Bounded coordination | Research scoped repository and problem leads, deduplicate candidates, preserve partial diagnostics · feat(intelligence): coordinate bounded bidirectional opportunity discovery |
 | J01.08 | Pending | Discovery evaluation | — |
 | J02.01 | Pending | Evidence reconciliation | — |
 | J02.02 | Pending | Strategy evaluation | — |
