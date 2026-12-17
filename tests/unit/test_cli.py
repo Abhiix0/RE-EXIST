@@ -1,6 +1,7 @@
 """Unit and integration tests for the `reexist` CLI."""
 
 import json
+from io import StringIO
 from pathlib import Path
 
 import httpx
@@ -74,8 +75,48 @@ def test_terminal_history_escapes_controls_without_altering_json(
     rendered = capsys.readouterr().out
     assert "\x1b" not in rendered and "\u202e" not in rendered
     assert "\\u001b" in rendered and "\\u202e" in rendered
+    assert result.evidence[0].evidence_id in rendered
+    assert str(result.evidence[0].source_url) in rendered
+    assert result.evidence[0].retrieved_at.isoformat() in rendered
     assert run_cli([*args, "--json"]) == 0
     assert json.loads(capsys.readouterr().out)[0]["claim"] == claim
+
+
+def test_history_delete_confirms_interactively_and_honors_yes(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tests.fixtures import make_completed_result, make_request
+
+    from reexist.memory import InvestigationRepository, SQLiteDatabase
+
+    class InteractiveInput(StringIO):
+        def isatty(self) -> bool:
+            return True
+
+    path = tmp_path / "confirm.sqlite3"
+    db = SQLiteDatabase(path)
+    db.initialize()
+    request = make_request()
+    result = make_completed_result(request_id=request.request_id)
+    try:
+        InvestigationRepository(db).save_result(request, result)
+    finally:
+        db.close()
+
+    base = ["--db-path", str(path), "history"]
+    delete = [*base, "delete", result.investigation_id]
+    monkeypatch.setattr("sys.stdin", InteractiveInput("n\n"))
+    assert run_cli(delete) == 0
+    assert "Deletion cancelled" in capsys.readouterr().err
+    assert run_cli([*base, "show", result.investigation_id]) == 0
+    capsys.readouterr()
+    assert run_cli([*delete, "--yes"]) == 0
+    output = capsys.readouterr()
+    assert "Deleted investigation" in output.out
+    assert output.err == ""
+    assert run_cli([*base, "show", result.investigation_id]) == 1
 
 
 @pytest.mark.integration

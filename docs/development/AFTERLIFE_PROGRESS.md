@@ -143,4 +143,5 @@ Branch `feat/rich-cli` starts at `b2648c7` (A16 and B13 present, 15 commits ahea
 | A17.05 | Mocked CLI discovery renders ranking scope, identity and missing activity plus full verification. | `feat(cli): render explainable repository discovery results` |
 | A17.06 | Human inspection fixture checks evidence and preliminary findings plus full verification. | `feat(cli): render structured investigation findings` |
 | A17.07 | Mocked shared transport confirms request counts, provider limits and disabled/budget-limited outcomes. | `feat(cli): visualize provider and investigation diagnostics` |
+| A17.08 | History and evidence round trips, interactive deletion and documented automation covered. | `feat(cli): improve investigation history and evidence views` |
 | Checkpoint updates | Pending | |

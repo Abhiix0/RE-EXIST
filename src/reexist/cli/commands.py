@@ -23,9 +23,10 @@ from reexist.afterlife.investigation import (
     open_investigation_pipeline,
 )
 from reexist.cli.app import DiscoveryFactory, PipelineFactory
-from reexist.cli.presentation import make_console, terminal_text
+from reexist.cli.presentation import make_console, text
 from reexist.cli.presentation.diagnostics import render_diagnostics
 from reexist.cli.presentation.discovery import render_discovery
+from reexist.cli.presentation.history import render_evidence, render_history
 from reexist.cli.presentation.investigation import render_investigation
 from reexist.cli.presentation.progress import InvestigationProgress
 from reexist.intelligence.depsdev import DepsDevConfig
@@ -180,82 +181,70 @@ def run_history_command(args: argparse.Namespace, *, db: SQLiteDatabase) -> int:
     inv_repo = InvestigationRepository(db)
     ev_repo = EvidenceRepository(db)
     sub = args.history_command
+    console = make_console()
+    diagnostics = make_console(stderr=True)
 
     if sub == "list":
         rows = inv_repo.list_investigations(limit=max(1, args.limit))
         if args.json_output:
             print(json.dumps([r.model_dump(mode="json") for r in rows], indent=2))
-        elif not rows:
-            print("No persisted investigations found.")
         else:
-            for r in rows:
-                print(
-                    terminal_text(
-                        f"{r.investigation_id} | {r.mode.value} | {r.status.value} | "
-                        f"{r.target_repository or '-'} | {r.objective[:50]}"
-                    )
-                )
+            render_history(console, rows)
         return 0
 
     if sub == "show":
         res = inv_repo.get_result(args.investigation_id)
         if res is None:
-            print(
-                terminal_text(f"Investigation '{args.investigation_id}' not found."),
-                file=sys.stderr,
+            diagnostics.print(
+                text(f"Investigation '{args.investigation_id}' not found.", style="error")
             )
             return 1
         if args.json_output:
             print(res.model_dump_json(indent=2))
         else:
-            print(terminal_text(f"ID:      {res.investigation_id}"))
-            print(f"Status:  {res.status.value}")
-            print(f"Verdict: {res.verdict.value if res.verdict else 'none'}")
-            print(terminal_text(f"Summary: {res.summary}"))
+            render_investigation(console, res)
         return 0
 
     if sub == "evidence":
         records = ev_repo.list_by_investigation(args.investigation_id)
         if args.json_output:
             print(json.dumps([rec.model_dump(mode="json") for rec in records], indent=2))
-        elif not records:
-            print("No evidence records found.")
         else:
-            for rec in records:
-                print(
-                    terminal_text(
-                        f"[{rec.evidence_id}] ({rec.source_type.value}) "
-                        f"{rec.claim} -> {rec.source_url}"
-                    )
-                )
+            render_evidence(console, records)
         return 0
 
     if sub == "export":
         res = inv_repo.get_result(args.investigation_id)
         if res is None:
-            print(
-                terminal_text(f"Investigation '{args.investigation_id}' not found."),
-                file=sys.stderr,
+            diagnostics.print(
+                text(f"Investigation '{args.investigation_id}' not found.", style="error")
             )
             return 1
         payload = res.model_dump_json(indent=2)
         if args.output is not None:
             out_path: Path = args.output
             out_path.write_text(payload, encoding="utf-8")
-            print(terminal_text(f"Exported to {out_path}"))
+            console.print(text(f"Exported investigation {res.investigation_id} to {out_path}"))
         else:
             print(payload)
         return 0
 
     if sub == "delete":
+        if not args.yes and sys.stdin.isatty():
+            diagnostics.print(
+                text(f"Delete investigation '{args.investigation_id}' and its evidence? [y/N]"),
+                end=" ",
+            )
+            if sys.stdin.readline().strip().casefold() not in {"yes", "y"}:
+                diagnostics.print(text("Deletion cancelled.", style="partial"))
+                return 0
         deleted = inv_repo.delete_investigation(args.investigation_id)
         if not deleted:
-            print(
-                terminal_text(f"Investigation '{args.investigation_id}' not found."),
-                file=sys.stderr,
+            diagnostics.print(
+                text(f"Investigation '{args.investigation_id}' not found.", style="error")
             )
             return 1
-        print(terminal_text(f"Deleted investigation {args.investigation_id}."))
+        console.print(text(f"Deleted investigation {args.investigation_id}.", style="success"))
         return 0
 
     return 2
