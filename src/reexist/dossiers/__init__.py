@@ -1,7 +1,8 @@
-"""Dossier rendering and export package for RE:EXIST.
+"""Typed, evidence-backed opportunity dossiers for RE:EXIST."""
 
-Generates terminal, Markdown, and sanitized JSON investigation dossiers.
+from reexist.dossiers.assembly import assemble_dossier
+from reexist.dossiers.json_export import render_json
+from reexist.dossiers.markdown import render_markdown
+from reexist.dossiers.models import OpportunityDossier
 
-Owner: Shared (dossier lead: Developer B).
-Status: Foundation stub (implementation scheduled in Phase P06).
-"""
+__all__ = ["OpportunityDossier", "assemble_dossier", "render_json", "render_markdown"]

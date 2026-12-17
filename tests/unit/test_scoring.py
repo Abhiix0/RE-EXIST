@@ -365,6 +365,39 @@ def test_gates_and_maintained_alternative(feasibility, expected, eligible) -> No
     assert verdict.unresolved_uncertainties
 
 
+@pytest.mark.parametrize("status", [InvestigationStatus.FAILED, InvestigationStatus.CANCELLED])
+def test_terminated_execution_takes_precedence_over_positive_findings(status) -> None:
+    evidence = [_evidence(i) for i in range(5)]
+    complete = _result(
+        verdict=UnifiedVerdict.BUILD,
+        evidence=evidence,
+        feasibility=_feasibility(),
+        beforelife_assessment=_assessment(evidence),
+    )
+    from reexist.models import InvestigationError
+
+    result = InvestigationResult.model_validate(
+        {
+            **complete.model_dump(),
+            "status": status,
+            "errors": [
+                InvestigationError(
+                    code="FOUNDATION_STOPPED", component="fixture", message="Investigation stopped."
+                ).model_dump()
+            ],
+        }
+    )
+    confidence = ConfidenceEvaluator().evaluate_confidence(result)
+    score = OpportunityScorer().score_opportunity(result)
+    verdict = VerdictResolver().resolve_verdict(result, score, confidence)
+
+    assert confidence.independent_evidence_count == 5
+    assert confidence.level is ConfidenceLevel.MODERATE
+    assert score.weighted_total is not None and score.weighted_total >= 70
+    assert verdict.verdict is UnifiedVerdict.INVESTIGATE
+    assert verdict.key_evidence_refs
+
+
 def test_high_confidence_pass_is_possible() -> None:
     evidence = [_evidence(i) for i in range(5)]
     result = _result(

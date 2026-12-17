@@ -21,6 +21,7 @@ from reexist.beforelife.discovery import (
 )
 from reexist.beforelife.intelligence import BeforelifeIntelligenceGateway
 from reexist.beforelife.solutions import SolutionDiscoveryService
+from reexist.dossiers import OpportunityDossier, assemble_dossier, render_json, render_markdown
 from reexist.intelligence.github import GitHubClient, GitHubConfig
 from reexist.memory import InvestigationRepository, SQLiteDatabase
 from reexist.models import (
@@ -218,6 +219,15 @@ async def test_beforelife_pipeline_end_to_end_and_sqlite_persistence(
         restored.beforelife_assessment.key_assumptions
         == result.beforelife_assessment.key_assumptions
     )
+    dossier = assemble_dossier(restored, objective=req.objective)
+    assert OpportunityDossier.model_validate_json(render_json(dossier)) == dossier
+    assert dossier.creation is not None
+    assert dossier.creation.mvp == restored.beforelife_assessment.mvp_plan
+    assert not dossier.evidence_issues
+    markdown = render_markdown(dossier)
+    assert "BEFORELIFE creation" in markdown
+    assert "MVP scope" in markdown
+    assert "Implementation roadmap" in markdown
 
 
 @pytest.mark.integration

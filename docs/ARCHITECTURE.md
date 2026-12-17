@@ -32,7 +32,8 @@ preservation on failure/cancellation
 Scoring, Confidence & Unified Verdict   [B13 — deterministic assessment]
    │
    ▼
-InvestigationResult ──► SQLite Memory (reexist.memory), dossier rendering planned
+InvestigationResult ──► SQLite Memory (reexist.memory)
+                  └───► B16 dossier assembly and Markdown / JSON exports
 ```
 
 ## Implemented vs. Planned Components
@@ -56,9 +57,13 @@ InvestigationResult ──► SQLite Memory (reexist.memory), dossier rendering 
 ### Planned (Not Yet Implemented)
 
 - **Additional ecosystem coverage**: Non-Python manifest analysis.
-- **Rendering**: Shared dossier generation.
 
 ## Standalone investigation lifecycle
+
+The dossier package consumes results produced by the standalone pipelines,
+the agent, or SQLite. Its typed opportunity dossier carries assessment
+authority and source-linked evidence, with Markdown and JSON exports.
+[Dossier integration handoff](integration/DOSSIER_HANDOFF.md)
 
 The Argparse CLI uses Rich to display standalone AFTERLIFE results, progress,
 provider diagnostics and local history. The shared presentation components can

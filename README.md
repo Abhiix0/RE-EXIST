@@ -55,7 +55,8 @@ A shared cross-lifecycle intelligence layer compares creation, revival, moderniz
 | CLI entrypoint (`reexist`) | **Implemented for AFTERLIFE** | Rich discovery, inspection and local history |
 | Shared investigation API | **Implemented** | Four orchestrator modes, optional model execution, COMPARE synthesis and deterministic assessment. [Architecture](docs/ARCHITECTURE.md) |
 | Local SQLite memory | **Implemented** | Persists investigation results and evidence |
-| Shared CLI and dossier rendering | **Planned** | See the [roadmap](docs/ROADMAP.md) |
+| Opportunity dossier API | **Implemented** | Evidence-backed Markdown and JSON exports across four investigation modes. [Dossier handoff](docs/integration/DOSSIER_HANDOFF.md) |
+| Unified CLI | **Planned** | See the [roadmap](docs/ROADMAP.md) |
 
 ## Local Development Setup
 
