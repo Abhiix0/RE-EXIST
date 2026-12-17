@@ -266,7 +266,7 @@ async def test_recovery_presents_actual_detailed_report_and_saved_fallback() -> 
     from tests.integration.test_afterlife_pipeline import _make_gh_transport
 
     from reexist.afterlife.investigation import AfterlifePipeline, to_shared_investigation_result
-    from reexist.dossiers import assemble_dossier
+    from reexist.dossiers import assemble_dossier, render_json, render_markdown
     from reexist.intelligence.github import GitHubClient
 
     request = make_request(
@@ -296,6 +296,12 @@ async def test_recovery_presents_actual_detailed_report_and_saved_fallback() -> 
     assert saved.recovery[0].maintenance is None
     assert saved.recovery[0].sections == []
     assert saved.recovery[0].roadmap == []
+    assert OpportunityDossier.model_validate_json(render_json(dossier)) == dossier
+    markdown = render_markdown(dossier)
+    assert "AFTERLIFE recovery" in markdown
+    assert "Technical archaeology" in markdown
+    assert "License eligibility" in markdown
+    assert "Preliminary proposal" in markdown
 
 
 def test_creation_uses_existing_problem_assessment_and_detailed_workflow() -> None:

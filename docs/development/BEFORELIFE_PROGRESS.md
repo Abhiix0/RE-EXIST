@@ -44,4 +44,5 @@ Checks used the temporary uv cache and a workspace-local pytest base directory.
 | B16.07 | Validates complete citation identity, resolves duplicate IDs, and preserves counterevidence and timestamps. | `fix(dossiers): enforce source-traceable evidence integrity` |
 | B16.08 | Deterministic Markdown presents recommendations, roadmaps and source records with literal untrusted text. | `feat(dossiers): implement structured Markdown export` |
 | B16.09 | Versioned JSON revalidates after credential redaction and preserves canonical evidence links. | `feat(dossiers): implement validated JSON export` |
+| B16.10 | Offline pipeline and agent evaluation covers SQLite, coverage, uncertainty, and both export formats. | `test(dossiers): verify dossier correctness and export compatibility` |
 | Pending B16 checkpoints | | |

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal, Self
 
-from pydantic import AnyUrl, AwareDatetime, Field, model_validator
+from pydantic import AnyHttpUrl, AwareDatetime, Field, model_validator
 
 from reexist.afterlife.demand import DemandStatus
 from reexist.afterlife.recovery.models import ModernizationTask, RecoveryStrategyOption
@@ -86,7 +86,7 @@ class RecoveryDossierAssessment(ReexistBaseModel):
     """Available recovery findings for a single repository."""
 
     repository: str = Field(min_length=1)
-    source_url: AnyUrl | None = None
+    source_url: AnyHttpUrl | None = None
     purpose: str | None = None
     maintenance: MaintenanceStatus | None = None
     surviving_demand: DemandStatus | None = None
