@@ -38,6 +38,7 @@ data/
 
 # Generated dossiers and local exports
 dossiers/
+!/src/reexist/dossiers/
 *.dossier.md
 *.dossier.json
 

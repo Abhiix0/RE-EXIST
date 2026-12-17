@@ -36,4 +36,5 @@ Checks used the temporary uv cache and a workspace-local pytest base directory.
 | Checkpoint | Verification and findings | Commit subject |
 | --- | --- | --- |
 | B16.01 | Reviewed rubric, independence, eligibility and all nine strategies. Added failed and cancelled execution regressions. [Assessment audit](ASSESSMENT_AUDIT.md) | `docs(scoring): audit assessment semantics and calibration requirements` |
+| B16.02 | Versioned local dossier model validates and round-trips all four modes. | `feat(dossiers): define unified opportunity dossier contracts` |
 | Pending B16 checkpoints | | |
