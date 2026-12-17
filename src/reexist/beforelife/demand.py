@@ -13,8 +13,8 @@ from reexist.models import (
     EvidenceReference,
     ProblemSeverity,
 )
+from reexist.models.evidence import CURRENT_DEMAND_WINDOW
 
-CURRENT_DEMAND_WINDOW = timedelta(days=180)
 _RESOLUTION_CUES = (
     "fixed in",
     "resolved in",

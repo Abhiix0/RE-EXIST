@@ -1,5 +1,7 @@
 """Epistemic confidence independent of suitability."""
 
+from datetime import timedelta
+
 from reexist.evidence.references import EvidenceIndex
 from reexist.models import (
     ClaimEpistemicStatus,
@@ -8,6 +10,7 @@ from reexist.models import (
     InvestigationResult,
     InvestigationStatus,
 )
+from reexist.models.evidence import CURRENT_DEMAND_WINDOW
 from reexist.scoring.evidence import independent_records, reliable_observation
 
 
@@ -44,7 +47,19 @@ class ConfidenceEvaluator:
 
         refs = []
         if result.beforelife_assessment is not None:
-            refs.extend(result.beforelife_assessment.demand.supporting_evidence_refs)
+            demand_refs = result.beforelife_assessment.demand.supporting_evidence_refs
+            refs.extend(demand_refs)
+            reference_time = result.completed_at or result.started_at
+            publication_dates = [
+                record.published_at or (record.metadata.published_at if record.metadata else None)
+                for ref in demand_refs
+                if (record := index.resolve(ref)) is not None
+            ]
+            if demand_refs and not any(
+                date is not None and timedelta(0) <= reference_time - date <= CURRENT_DEMAND_WINDOW
+                for date in publication_dates
+            ):
+                missing.append("Independent demand observations lack a recent publication date.")
         if result.feasibility is not None:
             refs.extend(result.feasibility.evidence_refs)
         missing_refs = any(

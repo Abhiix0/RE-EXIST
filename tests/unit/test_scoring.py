@@ -455,3 +455,25 @@ def test_weight_sensitivity_preserves_strong_creation_over_solved_problem() -> N
     for shift in (-0.05, 0.0, 0.05):
         assert adjusted_total(scores[0], shift) > adjusted_total(scores[1], shift)
     assert scorer.score_opportunity(_result()).weighted_total is None
+
+
+def test_stale_demand_limits_high_confidence_without_downgrading_technical_evidence() -> None:
+    updated = [_evidence(index) for index in range(1, 6)]
+    older = datetime(2025, 1, 1, tzinfo=UTC)
+    stale = [record.model_copy(update={"published_at": older}) for record in updated]
+    evaluator = ConfidenceEvaluator()
+    assert (
+        evaluator.evaluate_confidence(
+            _result(evidence=updated, beforelife_assessment=_assessment(updated))
+        ).level
+        is ConfidenceLevel.HIGH
+    )
+    uncertain = evaluator.evaluate_confidence(
+        _result(evidence=stale, beforelife_assessment=_assessment(stale))
+    )
+    assert uncertain.level is ConfidenceLevel.MODERATE
+    assert any("recent publication date" in item for item in uncertain.missing_information)
+    technical_confidence = evaluator.evaluate_confidence(
+        _result(mode=InvestigationMode.AFTERLIFE, evidence=stale)
+    )
+    assert technical_confidence.level is ConfidenceLevel.HIGH

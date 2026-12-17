@@ -3,10 +3,10 @@
 import re
 from datetime import datetime, timedelta
 
-from reexist.beforelife.demand import CURRENT_DEMAND_WINDOW
 from reexist.evidence.references import EvidenceIndex
 from reexist.models import InvestigationMode, InvestigationRequest, InvestigationResult
 from reexist.models.cross_lifecycle import OpportunityRelationship, SurvivingProblemStatus
+from reexist.models.evidence import CURRENT_DEMAND_WINDOW
 
 
 def surviving_demand_request(
