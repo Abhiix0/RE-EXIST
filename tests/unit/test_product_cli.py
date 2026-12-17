@@ -230,3 +230,52 @@ def test_public_cli_command_help_and_configuration_json(tmp_path, monkeypatch) -
     diagnostics = cli("config", "--json")
     assert "\x1b" not in diagnostics.stdout
     assert json.loads(diagnostics.stdout)["inference"]["status"] == "deterministic mode"
+
+
+def test_product_cli_persists_bounded_linked_run_with_mock_providers(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    import httpx
+
+    from reexist.intelligence.github import GitHubConfig
+    from reexist.runtime import InvestigationRuntime
+
+    paths: list[str] = []
+
+    def response(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        return httpx.Response(404, json={"message": "Not Found"})
+
+    def runtime(args, github, database):
+        return InvestigationRuntime(
+            database=database,
+            github=GitHubConfig(max_retries=0),
+            web_search=False,
+            transports=lambda provider: httpx.MockTransport(response),
+        )
+
+    monkeypatch.setattr("reexist.cli.product.make_runtime", runtime)
+    base = ["--db-path", str(tmp_path / "lifecycle.sqlite3"), "--json"]
+    assert (
+        run_cli(
+            [
+                *base,
+                "explore",
+                "Check the original problem",
+                "--repository",
+                "org/tool",
+                "--max-requests",
+                "1",
+                "--no-web-search",
+            ]
+        )
+        == 0
+    )
+    result = json.loads(capsys.readouterr().out)
+    assert result["partial_info"]["budget_exhausted"]
+    assert paths == ["/repos/org/tool"]
+    assert run_cli([*base, "dossier", "show", result["investigation_id"]]) == 0
+    dossier = json.loads(capsys.readouterr().out)
+    assert dossier["comparison"]["coverage"] == "incomplete"
+    assert len(dossier["comparison"]["strategies"]) == 9
+    assert paths == ["/repos/org/tool"]

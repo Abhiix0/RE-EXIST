@@ -317,13 +317,17 @@ class AgentOrchestrator:
         from reexist.agent.strategy_assessments import evaluate_strategies
 
         limits = request.budget
-        limited = limits.max_requests < 3 or limits.max_tokens < 2000
+        limited = limits.max_requests < 3 or limits.max_tokens < 2000 or limits.max_candidates < 2
         discovery_requests = max(1, limits.max_requests // 5)
         research_budget = limits.max_requests - discovery_requests
+        problem_slots = max(1, limits.max_candidates // 2)
+        seeded_repository = int(bool(request.target_repository))
+        repository_slots = limits.max_candidates - problem_slots - seeded_repository
         beforelife_budget = limits.model_copy(
             update={
                 "max_requests": max(1, research_budget // 2),
                 "max_tokens": max(1000, limits.max_tokens // 2),
+                "max_candidates": problem_slots,
             }
         )
         afterlife_budget = limits.model_copy(
@@ -334,7 +338,14 @@ class AgentOrchestrator:
             }
         )
         repository_request = request.model_copy(
-            update={"budget": limits.model_copy(update={"max_requests": discovery_requests})}
+            update={
+                "budget": limits.model_copy(
+                    update={
+                        "max_requests": discovery_requests,
+                        "max_candidates": max(1, repository_slots),
+                    }
+                )
+            }
         )
         problem_request = request.model_copy(
             update={"mode": InvestigationMode.BEFORELIFE, "budget": beforelife_budget}
@@ -397,7 +408,11 @@ class AgentOrchestrator:
                     if report and afterlife.status is not InvestigationStatus.CANCELLED:
                         async with linked_factory(repository_request) as service:
                             links, related_problem = await service.research_repository_problem(
-                                repository_request, problem_request, report, research_problem
+                                repository_request,
+                                problem_request,
+                                report,
+                                research_problem,
+                                search_alternatives=repository_slots > 0,
                             )
                         if related_problem is not None:
                             beforelife = related_problem

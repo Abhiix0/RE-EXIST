@@ -102,6 +102,8 @@ class CrossLifecycleRepositoryResearch:
         problem_request: InvestigationRequest,
         report: AfterlifeCandidateReport,
         investigate: Callable[[InvestigationRequest], Awaitable[InvestigationResult]],
+        *,
+        search_alternatives: bool = True,
     ) -> tuple[LinkedDiscovery, InvestigationResult | None]:
         """Follow one sourced repository hypothesis into problem and alternative research."""
         hypothesis = repository_problem_hypothesis(
@@ -119,7 +121,8 @@ class CrossLifecycleRepositoryResearch:
         )
         problem = validated_problem(beforelife)
         if (
-            problem
+            search_alternatives
+            and problem
             and assessed.surviving_problem is SurvivingProblemStatus.CURRENT
             and beforelife.status is not InvestigationStatus.CANCELLED
         ):

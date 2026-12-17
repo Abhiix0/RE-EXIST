@@ -13,6 +13,7 @@ from reexist.models.cross_lifecycle import CrossLifecycleDiscovery, OpportunityR
 async def test_explore_follows_problem_into_recovery_and_preserves_comparison() -> None:
     request = InvestigationRequest(mode="explore", objective="Reproducible builds")
     events: list[tuple[str, str | None]] = []
+    candidate_allocations: dict[str, int] = {}
     problem = problem_result()
     record = problem.evidence[0]
 
@@ -55,14 +56,17 @@ async def test_explore_follows_problem_into_recovery_and_preserves_comparison() 
 
     @asynccontextmanager
     async def beforelife_factory(_request):
+        candidate_allocations["problem"] = _request.budget.max_candidates
         yield Beforelife()
 
     @asynccontextmanager
     async def afterlife_factory(_request):
+        candidate_allocations["recovery"] = _request.budget.max_candidates
         yield Afterlife()
 
     @asynccontextmanager
     async def linked_factory(_request):
+        candidate_allocations["implementations"] = _request.budget.max_candidates
         yield RepositoryResearch()
 
     result = await AgentOrchestrator().investigate(
@@ -77,5 +81,9 @@ async def test_explore_follows_problem_into_recovery_and_preserves_comparison() 
         ("recovery", "org/dormant"),
     ]
     assert result.cross_lifecycle is not None
+    assert candidate_allocations["problem"] + candidate_allocations["implementations"] == (
+        request.budget.max_candidates
+    )
+    assert candidate_allocations["recovery"] == 1
     assert {item.strategy for item in result.strategy_assessments} == set(UnifiedVerdict)
     assert result.verdict is UnifiedVerdict.INVESTIGATE
