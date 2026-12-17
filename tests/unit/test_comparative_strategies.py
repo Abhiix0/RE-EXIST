@@ -19,3 +19,32 @@ def test_source_collisions_are_quarantined_and_counterevidence_is_preserved() ->
     records, unknowns = reconcile_evidence([[evidence], [unrelated]])
     assert records == []
     assert unknowns == ["Evidence identifier claim has conflicting source attribution."]
+
+
+def test_comparison_preserves_all_strategies_even_without_recovery_findings() -> None:
+    from test_repository_search import problem_result
+
+    from reexist.agent.strategy_assessments import evaluate_strategies
+    from reexist.models import InvestigationResult, UnifiedVerdict
+    from reexist.models.investigation import StrategyApplicability
+
+    beforelife = problem_result()
+    afterlife = InvestigationResult.model_validate(
+        {
+            "request_id": "run",
+            "mode": "afterlife",
+            "status": "partial",
+            "summary": "No repository was verified.",
+            "partial_info": {"is_partial": True},
+        }
+    )
+    merged = beforelife.model_copy(update={"mode": "compare"})
+    assessments = {
+        item.strategy: item for item in evaluate_strategies(merged, beforelife, afterlife)
+    }
+    assert set(assessments) == set(UnifiedVerdict)
+    assert assessments[UnifiedVerdict.BUILD].applicability is StrategyApplicability.INSUFFICIENT
+    assert assessments[UnifiedVerdict.BUILD].demand == beforelife.beforelife_assessment.demand
+    assert assessments[UnifiedVerdict.REVIVE].applicability is StrategyApplicability.NOT_APPLICABLE
+    assert assessments[UnifiedVerdict.REVIVE].score is None
+    assert assessments[UnifiedVerdict.INVESTIGATE].applicability is StrategyApplicability.ELIGIBLE

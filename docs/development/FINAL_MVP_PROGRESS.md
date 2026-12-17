@@ -30,7 +30,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | J01.07 | Completed | Bounded coordination | Research scoped repository and problem leads, deduplicate candidates, preserve partial diagnostics · feat(intelligence): coordinate bounded bidirectional opportunity discovery |
 | J01.08 | Completed | Discovery evaluation | Exercised the research services with deterministic HTTP fixtures · test(intelligence): verify bidirectional opportunity discovery |
 | J02.01 | Completed | Evidence reconciliation | Quarantine conflicting evidence IDs and retain original adverse observations · feat(evidence): reconcile cross-lifecycle opportunity evidence |
-| J02.02 | Pending | Strategy evaluation | — |
+| J02.02 | Completed | Strategy evaluation | Assess all nine possibilities with per-strategy evidence and explicit applicability · feat(agent): evaluate strategy-specific opportunity assessments |
 | J02.03 | Pending | Eligibility | — |
 | J02.04 | Pending | Comparative verdict | — |
 | J02.05 | Pending | Orchestration | — |
