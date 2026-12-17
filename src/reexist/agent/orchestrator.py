@@ -296,23 +296,25 @@ class AgentOrchestrator:
         on_afterlife_details: Callable[[AfterlifeInvestigationOutput], None] | None,
     ) -> InvestigationResult:
         """Follow one seed across foundations using explicit non-overlapping allocations."""
-        from reexist.agent.cross_lifecycle_research import LinkedDiscovery
+        from reexist.agent.cross_lifecycle_research import LinkedDiscovery, LinkedResearchCancelled
         from reexist.agent.recovery_candidates import investigate_recovery_candidate
         from reexist.agent.repository_search import validated_problem
         from reexist.agent.strategy_assessments import evaluate_strategies
 
         limits = request.budget
-        if limits.max_requests < 3 or limits.max_tokens < 2000:
-            return await self._run_foundations(request, beforelife_factory, afterlife_factory)
+        limited = limits.max_requests < 3 or limits.max_tokens < 2000
         discovery_requests = max(1, limits.max_requests // 5)
         research_budget = limits.max_requests - discovery_requests
         beforelife_budget = limits.model_copy(
-            update={"max_requests": research_budget // 2, "max_tokens": limits.max_tokens // 2}
+            update={
+                "max_requests": max(1, research_budget // 2),
+                "max_tokens": max(1000, limits.max_tokens // 2),
+            }
         )
         afterlife_budget = limits.model_copy(
             update={
-                "max_requests": research_budget - beforelife_budget.max_requests,
-                "max_tokens": limits.max_tokens - beforelife_budget.max_tokens,
+                "max_requests": max(1, research_budget - beforelife_budget.max_requests),
+                "max_tokens": max(1000, limits.max_tokens - beforelife_budget.max_tokens),
                 "max_candidates": 1,
             }
         )
@@ -355,7 +357,20 @@ class AgentOrchestrator:
         cancelled = False
         try:
             async with asyncio.timeout(limits.max_duration_seconds):
-                if request.target_repository:
+                if limited:
+                    links.budget_exhausted = links.incomplete = True
+                    links.discovery.uncertainties.append(
+                        "The investigation allocation supports only the seed foundation."
+                    )
+                    if request.target_repository:
+                        afterlife = await research_repository(
+                            request.model_copy(update={"mode": InvestigationMode.AFTERLIFE})
+                        )
+                    else:
+                        beforelife = await research_problem(
+                            request.model_copy(update={"mode": InvestigationMode.BEFORELIFE})
+                        )
+                elif request.target_repository:
                     afterlife = await research_repository(recovery_request)
                     report = (
                         details.candidate_reports[0]
@@ -380,9 +395,16 @@ class AgentOrchestrator:
                         )
                         if result is not None:
                             afterlife = result
+        except LinkedResearchCancelled as exc:
+            cancelled = True
+            links = exc.findings
+            beforelife = exc.beforelife or beforelife
         except asyncio.CancelledError:
             cancelled = True
-        except TimeoutError:
+        except TimeoutError as exc:
+            if isinstance(exc.__cause__, LinkedResearchCancelled):
+                links = exc.__cause__.findings
+                beforelife = exc.__cause__.beforelife or beforelife
             links.incomplete = links.budget_exhausted = True
             links.discovery.uncertainties.append(
                 "The investigation deadline ended cross-lifecycle research."

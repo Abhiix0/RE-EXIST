@@ -166,3 +166,49 @@ async def test_repository_seed_follows_current_problem_to_a_maintained_successor
     assert [item.repository for item in discovery.discovery.maintained_alternatives] == [
         "org/maintained"
     ]
+
+
+@pytest.mark.asyncio
+async def test_cancellation_keeps_an_already_verified_candidate() -> None:
+    import asyncio
+
+    from reexist.agent.cross_lifecycle_research import LinkedResearchCancelled
+
+    def fixture(request: httpx.Request) -> httpx.Response:
+        slug = request.url.path.split("/")[3]
+        if request.url.path.endswith("/readme"):
+            if slug == "second":
+                raise asyncio.CancelledError
+            return httpx.Response(404, json={"message": "Not Found"})
+        return httpx.Response(
+            200,
+            json={
+                "id": 1 if slug == "first" else 2,
+                "owner": {"login": "org"},
+                "name": slug,
+                "full_name": f"org/{slug}",
+                "description": "Detect lockfile drift",
+                "archived": True,
+                "html_url": f"https://github.com/org/{slug}",
+                "default_branch": "main",
+                "created_at": "2020-01-01T00:00:00Z",
+                "updated_at": "2021-01-01T00:00:00Z",
+            },
+        )
+
+    request = InvestigationRequest(
+        mode="compare",
+        objective="Reproducible builds",
+        budget={"max_requests": 4, "max_candidates": 2},
+    )
+    problem = validated_problem(problem_result())
+    assert problem is not None
+    async with GitHubClient(GitHubConfig(), http_transport=httpx.MockTransport(fixture)) as gh:
+        with pytest.raises(LinkedResearchCancelled) as caught:
+            await CrossLifecycleRepositoryResearch(gh).discover(
+                request, problem, successors=("org/first", "org/second")
+            )
+    relationships = caught.value.findings.discovery.relationships
+    assert [item.implementation.repository for item in relationships] == ["org/first"]
+    assert caught.value.findings.evidence
+    assert caught.value.findings.incomplete

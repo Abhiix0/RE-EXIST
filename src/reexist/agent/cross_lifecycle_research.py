@@ -31,6 +31,7 @@ from reexist.models import (
     InvestigationError,
     InvestigationRequest,
     InvestigationResult,
+    InvestigationStatus,
     MaintenanceStatus,
 )
 from reexist.models.cross_lifecycle import (
@@ -49,6 +50,17 @@ class LinkedDiscovery:
     errors: list[InvestigationError] = field(default_factory=list)
     budget_exhausted: bool = False
     incomplete: bool = False
+
+
+class LinkedResearchCancelled(asyncio.CancelledError):
+    """Cancellation with findings completed before the interrupted stage."""
+
+    def __init__(
+        self, findings: LinkedDiscovery, beforelife: InvestigationResult | None = None
+    ) -> None:
+        super().__init__("Cross-lifecycle research cancelled.")
+        self.findings = findings
+        self.beforelife = beforelife
 
 
 class CrossLifecycleRepositoryResearch:
@@ -76,6 +88,9 @@ class CrossLifecycleRepositoryResearch:
             findings.discovery.uncertainties.append(
                 "Repository relationship research reached its deadline."
             )
+        except asyncio.CancelledError as exc:
+            findings.incomplete = True
+            raise LinkedResearchCancelled(findings) from exc
         findings.discovery.maintained_alternatives = maintained_alternatives(
             findings.discovery.relationships, exclude=exclude
         )
@@ -103,15 +118,25 @@ class CrossLifecycleRepositoryResearch:
             relationship, beforelife, as_of=problem_request.created_at
         )
         problem = validated_problem(beforelife)
-        if problem and assessed.surviving_problem is SurvivingProblemStatus.CURRENT:
-            result = await self.discover(
-                repository_request,
-                problem,
-                successors=tuple(successor_targets(report.history.successors))
-                if report.history
-                else (),
-                exclude=report.repository,
-            )
+        if (
+            problem
+            and assessed.surviving_problem is SurvivingProblemStatus.CURRENT
+            and beforelife.status is not InvestigationStatus.CANCELLED
+        ):
+            try:
+                result = await self.discover(
+                    repository_request,
+                    problem,
+                    successors=tuple(successor_targets(report.history.successors))
+                    if report.history
+                    else (),
+                    exclude=report.repository,
+                )
+            except LinkedResearchCancelled as exc:
+                exc.findings.discovery.relationships.insert(0, assessed)
+                exc.findings.evidence.extend(records)
+                exc.beforelife = beforelife
+                raise
         else:
             result = LinkedDiscovery(CrossLifecycleDiscovery())
         result.discovery.relationships.insert(0, assessed)
