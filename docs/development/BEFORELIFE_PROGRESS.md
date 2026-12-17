@@ -25,3 +25,15 @@
 | **B08.01–02** | `CreationFeasibilityAnalyzer` (effort ranges, risks, cost blockers) | Done | `d3b4c67` |
 | **B09.01–02** | `MVPPlanner` & prioritized `CreationRoadmapItem`s | Done | `4875d3e`, `c8738e2` |
 | **B10.01–06** | `BeforelifePipeline`, `open_beforelife_pipeline`, SQLite persistence, evaluation suite & handoff | Done | Current commit(s) |
+
+## B16 unified dossiers
+
+Branch `feat/dossiers` starts at the recorded `origin/main` commit `d146454`.
+Windows CPython 3.12.13 preflight passed locked sync, Ruff lint and format,
+strict mypy, pytest with 552 passed and 3 optional live skips, and both builds.
+Checks used the temporary uv cache and a workspace-local pytest base directory.
+
+| Checkpoint | Verification and findings | Commit subject |
+| --- | --- | --- |
+| B16.01 | Reviewed rubric, independence, eligibility and all nine strategies. Added failed and cancelled execution regressions. [Assessment audit](ASSESSMENT_AUDIT.md) | `docs(scoring): audit assessment semantics and calibration requirements` |
+| Pending B16 checkpoints | | |
