@@ -48,6 +48,6 @@ Import from `reexist.beforelife`:
 ## 4. Known Limitations & Next Integration Prerequisites (B11+)
 
 1. **Deterministic Heuristic Extraction/Clustering (Pre-B11):** `BL-01`–`BL-09` currently operate deterministically without LLM calls; LLM-assisted semantic extraction and synthesis will plug in via `reexist.agent` (B11–B12).
-2. **Global Scoring & Dossiers:** `BeforelifePipeline` emits provisional verdicts and leaves `opportunity_score=None` until B13 (`reexist.scoring`) and B16 (`reexist.dossiers`) are implemented.
+2. **Global Scoring & Dossiers:** `BeforelifePipeline` emits provisional verdicts. B13 assessment runs through `AgentOrchestrator`. B16 dossiers consume either result and label its recommendation authority. [Dossier handoff](DOSSIER_HANDOFF.md)
 3. **DDGS Opaque HTTP:** `ddgs` performs internal HTTP calls, so exact per-hop HTTP byte/request accounting is unavailable (`exact_http_accounting=False`, 1 logical query unit consumed per search).
 4. **GitHubClient Local Budget:** Standalone `GitHubClient` still uses its own `GitHubTransport` counter; `GitHubDiscussionsClient` and `SharedHttpTransport` adapters share `RequestBudgetTracker`.

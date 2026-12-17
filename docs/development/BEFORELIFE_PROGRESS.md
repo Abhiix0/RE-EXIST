@@ -45,4 +45,39 @@ Checks used the temporary uv cache and a workspace-local pytest base directory.
 | B16.08 | Deterministic Markdown presents recommendations, roadmaps and source records with literal untrusted text. | `feat(dossiers): implement structured Markdown export` |
 | B16.09 | Versioned JSON revalidates after credential redaction and preserves canonical evidence links. | `feat(dossiers): implement validated JSON export` |
 | B16.10 | Offline pipeline and agent evaluation covers SQLite, coverage, uncertainty, and both export formats. | `test(dossiers): verify dossier correctness and export compatibility` |
-| Pending B16 checkpoints | | |
+| B16.11 | Public API, persistence, existing Rich integration and evaluation handoff. [Dossier handoff](../integration/DOSSIER_HANDOFF.md) | `docs(dossiers): document unified dossier integration interfaces` |
+
+### B16 verification and integration
+
+| Checkpoint | Commit | Full pytest result |
+| --- | --- | --- |
+| B16.01 | `9ff4531` | 554 passed and 3 optional live skips |
+| B16.02 | `f296949` | 558 passed and 3 optional live skips |
+| B16.03 | `ceb67c1` | 559 passed and 3 optional live skips |
+| B16.04 | `15a198b` | 560 passed and 3 optional live skips |
+| B16.05 | `8b2b2e9` | 561 passed and 3 optional live skips |
+| B16.06 | `ed673e1` | 563 passed and 3 optional live skips |
+| B16.07 | `a641065` | 564 passed and 3 optional live skips |
+| B16.08 | `eb1fd49` | 565 passed and 3 optional live skips |
+| B16.09 | `b759509` | 566 passed and 3 optional live skips |
+| B16.10 | `e22e5db` | 572 passed and 3 optional live skips |
+
+The B16 merge candidate passed locked sync, Ruff lint and format, strict
+mypy for 145 source files, 22 focused tests, and the full suite with 572
+passed and 3 optional live skips. `uv build` produced both distributions.
+
+The dossier evaluation used the standalone pipelines with mocked provider
+traffic and the existing agent with injected foundation fixtures. Combined
+results preserved distinct supporting and contradictory records through
+SQLite and both exporters. Complete execution with absent evidence retained
+INSUFFICIENT confidence and INVESTIGATE. The round-trip evaluation aligned
+the recovery repository URL type with the existing GitHub model.
+
+A PowerShell smoke run parsed the versioned JSON export from synthetic
+SQLite data and rendered the Markdown through the existing Rich console.
+Verification was offline on Windows CPython 3.12.13. The suite carried the
+baseline urllib3 optional SOCKS dependency warning.
+
+B16 adds a local dossier schema and export API. It requires zero SQLite
+migrations and zero new dependencies. J-B requires the integrated A17 and
+B16 baseline and joint approval of cross-lifecycle interfaces.

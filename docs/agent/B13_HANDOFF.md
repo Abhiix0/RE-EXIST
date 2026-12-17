@@ -38,8 +38,9 @@ BEFORELIFE runs with the original budget and the result records the omitted
 AFTERLIFE work as partial.
 
 The existing JSON and SQLite paths round-trip these fields, including partial
-results. Dossier rendering, shared CLI routing, and empirical calibration remain
-roadmap work. See the [B12 handoff](B12_HANDOFF.md) for model execution.
+results. B16 dossiers consume those published fields for Markdown and JSON.
+Unified CLI routing and empirical calibration remain roadmap work.
+[Dossier handoff](../integration/DOSSIER_HANDOFF.md) · [B12 model execution](B12_HANDOFF.md)
 
 Run `uv run pytest` for offline checks. Targeted coverage lives in
 `tests/unit/test_scoring.py` and `tests/integration/test_scoring_integration.py`.
