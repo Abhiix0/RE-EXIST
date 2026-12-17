@@ -129,3 +129,12 @@ baseline.
 | A16.08 | COMPLETE | Expanded lifecycle coverage verifies restart persistence, evidence round-trip and deletion, JSON export, deps.dev cache reuse and bypass, request and duration exhaustion, provider opt-out, missing repositories, cancellation persistence, transport cleanup and `--no-save`. Full suite: 289 passed, 3 optional live skips. Commits `44fb091`, `ade2b74`. |
 | A16.09 | BLOCKED (live) | `GITHUB_TOKEN` is absent, so live GraphQL Discussions verification cannot run. The client refuses tokenless/origin-mismatched calls without a network request, and mocked coverage retains pagination, budget, denial and redirect-safety checks. [Verification status](A16_DISCUSSIONS_VERIFICATION.md). |
 | A16.10 | COMPLETE | Final readiness assessment, live metrics, limitations and merge-gate status recorded in the [A16 readiness report](A16_READINESS_REPORT.md). Final gates: Ruff and format clean, strict mypy passed, 289 passed with 3 optional live skips, `uv sync --locked` and `uv build` succeeded. No push or merge performed. |
+
+## A17 terminal presentation
+
+Branch `feat/rich-cli` starts at `b2648c7` (A16 and B13 present, 15 commits ahead of the locally recorded `origin/main`). Baseline on Windows with CPython 3.12.13: locked sync, Ruff lint and format, strict mypy (130 source files), pytest (542 passed, 3 optional live skips), and wheel and sdist builds passed. The default uv cache was unavailable in the sandbox. Verification used a temporary uv cache and a workspace pytest base temp. Optional live tests stayed disabled.
+
+| Checkpoint | Verification | Commit subject |
+| --- | --- | --- |
+| A17.01 | Locked sync, Rich import, Ruff lint and format, strict mypy and full pytest. | `chore(cli): add Rich terminal rendering dependency` |
+| Checkpoint updates | Pending | |
