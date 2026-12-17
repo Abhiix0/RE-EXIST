@@ -26,7 +26,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | J01.03 | Completed | Recovery candidates | Route confirmed dormant candidates to AFTERLIFE with the supplied allocation and retain partial findings · feat(intelligence): evaluate cross-lifecycle recovery candidates |
 | J01.04 | Completed | Maintained alternatives | Separate historical successor leads from active and documented workflow matches · feat(intelligence): identify maintained cross-lifecycle alternatives |
 | J01.05 | Completed | Repository-to-problem discovery | Derive sourced workflow hypotheses from observed repository purpose · feat(intelligence): identify underlying problems behind existing software |
-| J01.06 | Pending | Surviving demand | — |
+| J01.06 | Completed | Surviving demand | Use repository purpose as the BEFORELIFE objective and validate dated evidence · feat(beforelife): validate surviving software problem demand |
 | J01.07 | Pending | Bounded coordination | — |
 | J01.08 | Pending | Discovery evaluation | — |
 | J02.01 | Pending | Evidence reconciliation | — |

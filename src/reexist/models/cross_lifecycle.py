@@ -21,6 +21,14 @@ class ResearchDirection(StrEnum):
     REPOSITORY_TO_PROBLEM = "repository_to_problem"
 
 
+class SurvivingProblemStatus(StrEnum):
+    CURRENT = "current"
+    HISTORICAL_ONLY = "historical_only"
+    ADEQUATELY_SOLVED = "adequately_solved"
+    CONFLICTING = "conflicting"
+    UNKNOWN = "unknown"
+
+
 class ValidatedProblem(ReexistBaseModel):
     cluster: ProblemCluster
     demand: DemandAssessment
@@ -48,6 +56,7 @@ class OpportunityRelationship(ReexistBaseModel):
     problem_id: str | None = None
     implementation: RepositoryImplementation
     status: RelationshipStatus
+    surviving_problem: SurvivingProblemStatus | None = None
     rationale: str = Field(min_length=1)
     evidence_refs: list[EvidenceReference] = Field(default_factory=list)
     counterevidence_refs: list[EvidenceReference] = Field(default_factory=list)
