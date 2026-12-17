@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 
+from reexist.afterlife.investigation.models import AfterlifeCandidateReport
 from reexist.evidence.references import EvidenceIndex
 from reexist.models import (
     EvidenceReference,
@@ -9,6 +10,7 @@ from reexist.models import (
     InvestigationMode,
     InvestigationResult,
     InvestigationStatus,
+    MaintenanceStatus,
     UnifiedVerdict,
 )
 from reexist.models.cross_lifecycle import CrossLifecycleDiscovery, RelationshipStatus
@@ -36,12 +38,14 @@ def evaluate_strategies(
     result: InvestigationResult,
     beforelife: InvestigationResult,
     afterlife: InvestigationResult,
+    *,
+    recovery_report: AfterlifeCandidateReport | None = None,
 ) -> list[StrategyAssessment]:
     """Describe which strategies are supported, inapplicable or still unproven."""
     discovery = result.cross_lifecycle or CrossLifecycleDiscovery()
     index = EvidenceIndex(result.evidence)
     return [
-        _assess_strategy(strategy, beforelife, afterlife, discovery, index)
+        _assess_strategy(strategy, beforelife, afterlife, discovery, index, recovery_report)
         for strategy in UnifiedVerdict
     ]
 
@@ -52,8 +56,18 @@ def _assess_strategy(
     afterlife: InvestigationResult,
     discovery: CrossLifecycleDiscovery,
     index: EvidenceIndex,
+    recovery_report: AfterlifeCandidateReport | None,
 ) -> StrategyAssessment:
     source = beforelife if strategy in _CREATION or strategy is UnifiedVerdict.EXTEND else afterlife
+    recovery = recovery_report.recovery if recovery_report and source is afterlife else None
+    option = (
+        next(
+            (option for option in recovery.strategy_options if option.strategy is strategy),
+            None,
+        )
+        if recovery
+        else None
+    )
     creation = beforelife.beforelife_assessment
     competitors = creation.competitors if creation else None
     demand = creation.demand if creation else None
@@ -66,6 +80,11 @@ def _assess_strategy(
         [
             *(context_verdict.key_evidence_refs if context_verdict else []),
             *(feasibility.evidence_refs if feasibility else []),
+            *(
+                (ref for task in recovery.modernization_tasks for ref in task.evidence_refs)
+                if recovery and strategy is UnifiedVerdict.MODERNIZE
+                else ()
+            ),
         ],
     )
     counterevidence = _resolved(
@@ -90,6 +109,8 @@ def _assess_strategy(
     rationale = (
         context_verdict.rationale
         if supports and context_verdict
+        else option.suitability_summary
+        if option
         else "Evidence does not currently justify this strategy."
     )
     if strategy is UnifiedVerdict.INVESTIGATE:
@@ -114,6 +135,16 @@ def _assess_strategy(
         )
         if supports:
             rationale = "Validated demand supports a new design for the existing workflow."
+    if recovery_report and recovery_report.dormancy and strategy is UnifiedVerdict.PRESERVE:
+        supported_states = {MaintenanceStatus.ARCHIVED, MaintenanceStatus.STABLE_COMPLETE}
+        supports = recovery_report.dormancy.status in supported_states and bool(
+            _resolved(index, recovery_report.dormancy.evidence_refs)
+        )
+        if supports:
+            refs = _resolved(index, recovery_report.dormancy.evidence_refs)
+            rationale = (
+                "Maintenance evidence supports retaining the existing repository as an archive."
+            )
     blockers: list[str] = []
     unknowns = list(dict.fromkeys(source.unknowns)) if applicable else []
     coupled = strategy in _CREATION or strategy in _RECOVERY or strategy is UnifiedVerdict.EXTEND
@@ -171,7 +202,9 @@ def _assess_strategy(
         if coupled
         else None,
         repository=(
-            relationship.implementation.repository
+            recovery_report.repository
+            if recovery_report and strategy in _RECOVERY
+            else relationship.implementation.repository
             if relationship and strategy in _RECOVERY
             else None
         ),
@@ -185,6 +218,7 @@ def _assess_strategy(
         alternatives=source.alternatives if applicable else [],
         risks=source.risks if coupled and applicable else [],
         blockers=list(dict.fromkeys(blockers)),
+        tradeoffs=[*option.pros, *option.cons] if option else [],
         estimated_effort=feasibility.estimated_effort
         if feasibility and coupled and applicable
         else None,

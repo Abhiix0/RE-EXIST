@@ -477,3 +477,61 @@ def test_stale_demand_limits_high_confidence_without_downgrading_technical_evide
         _result(mode=InvestigationMode.AFTERLIFE, evidence=stale)
     )
     assert technical_confidence.level is ConfidenceLevel.HIGH
+
+
+def test_unattributed_alternative_gap_cannot_justify_extend() -> None:
+    evidence = _evidence(1)
+    fake_reference = evidence.to_reference().model_copy(
+        update={"source_url": _evidence(2).source_url}
+    )
+    alternative = AlternativeSolution(
+        name="Lockfile tool",
+        summary="Actively maintained lockfile checker.",
+        maintenance_status=MaintenanceStatus.ACTIVE,
+        gaps=["Windows support"],
+        evidence_refs=[fake_reference],
+    )
+    result = _result(evidence=[evidence], alternatives=[alternative], feasibility=_feasibility())
+    confidence = ConfidenceAssessment(
+        level=ConfidenceLevel.MODERATE,
+        source_reliability_summary="One relevant source was verified.",
+        independent_evidence_count=1,
+        rationale="The technical context supports a limited assessment.",
+    )
+    verdict = VerdictResolver().resolve_verdict(result, ScoreBreakdown(), confidence)
+    assert verdict.verdict is UnifiedVerdict.INVESTIGATE
+
+
+def test_comparison_preserves_tradeoffs_from_an_unselected_recovery_option() -> None:
+    from reexist.afterlife.investigation.models import AfterlifeCandidateReport
+    from reexist.agent.strategy_assessments import evaluate_strategies
+
+    evidence = _evidence(1)
+    beforelife = _result(evidence=[evidence])
+    afterlife = _result(mode=InvestigationMode.AFTERLIFE, evidence=[evidence])
+    result = _result(mode=InvestigationMode.COMPARE, evidence=[evidence])
+    report = AfterlifeCandidateReport.model_validate(
+        {
+            "repository": "org/tool",
+            "recovery": {
+                "repository": "org/tool",
+                "technical_summary": "The current runtime requires changes.",
+                "strategy_options": [
+                    {
+                        "strategy": "modernize",
+                        "suitability_summary": "Repair an outdated integration before deployment.",
+                        "pros": ["Removes legacy runtime dependence."],
+                        "cons": ["Requires compatibility tests."],
+                    }
+                ],
+            },
+        }
+    )
+    options = evaluate_strategies(result, beforelife, afterlife, recovery_report=report)
+    modernization = next(item for item in options if item.strategy is UnifiedVerdict.MODERNIZE)
+    assert modernization.repository == "org/tool"
+    assert modernization.score is None
+    assert modernization.tradeoffs == [
+        "Removes legacy runtime dependence.",
+        "Requires compatibility tests.",
+    ]

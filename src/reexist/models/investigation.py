@@ -128,6 +128,7 @@ class StrategyAssessment(ReexistBaseModel):
     alternatives: list[AlternativeSolution] = Field(default_factory=list)
     risks: list[Risk] = Field(default_factory=list)
     estimated_effort: str | None = None
+    tradeoffs: list[str] = Field(default_factory=list)
     blockers: list[str] = Field(default_factory=list)
     confidence: ConfidenceAssessment | None = None
     score: ScoreBreakdown | None = None

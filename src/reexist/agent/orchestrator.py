@@ -412,6 +412,16 @@ class AgentOrchestrator:
                         )
                         if result is not None:
                             afterlife = result
+                        elif not links.incomplete:
+                            afterlife = InvestigationResult(
+                                request_id=request.request_id,
+                                mode=InvestigationMode.AFTERLIFE,
+                                status=InvestigationStatus.COMPLETED,
+                                summary="No dormant recovery target was verified.",
+                                verdict=UnifiedVerdict.PASS,
+                                started_at=afterlife.started_at,
+                                completed_at=utc_now(),
+                            )
         except LinkedResearchCancelled as exc:
             cancelled = True
             links = exc.findings
@@ -449,7 +459,14 @@ class AgentOrchestrator:
         merged.comparison_synthesis = CrossEvidenceSynthesizer().synthesize(
             local_beforelife, local_afterlife
         )
-        merged.strategy_assessments = evaluate_strategies(merged, local_beforelife, local_afterlife)
+        merged.strategy_assessments = evaluate_strategies(
+            merged,
+            local_beforelife,
+            local_afterlife,
+            recovery_report=details.candidate_reports[0]
+            if details and details.candidate_reports
+            else None,
+        )
         confidence = ConfidenceEvaluator().evaluate_confidence(merged)
         verdict = VerdictResolver().resolve_comparison(merged, confidence)
         selected = next(

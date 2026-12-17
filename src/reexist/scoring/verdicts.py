@@ -97,6 +97,7 @@ class VerdictResolver:
         score: ScoreBreakdown,
         confidence: ConfidenceAssessment,
     ) -> OpportunityVerdict:
+        index = EvidenceIndex(result.evidence)
         assessment = result.beforelife_assessment
         feasibility = result.feasibility or (assessment.feasibility if assessment else None)
         competitors = assessment.competitors if assessment else None
@@ -168,7 +169,10 @@ class VerdictResolver:
             (
                 eligible
                 and level in _ACTIONABLE_CONFIDENCE
-                and any(alt.gaps and alt.evidence_refs for alt in alternatives),
+                and any(
+                    alt.gaps and any(index.resolve(ref) for ref in alt.evidence_refs)
+                    for alt in alternatives
+                ),
                 UnifiedVerdict.EXTEND,
                 "A maintained alternative has a documented gap to address.",
             ),
@@ -246,7 +250,6 @@ class VerdictResolver:
                 "The available findings leave material questions unresolved.",
             ),
         )
-        index = EvidenceIndex(result.evidence)
         preferred = [
             *(feasibility.evidence_refs if feasibility else []),
             *(competitors.evidence_refs if competitors else []),

@@ -55,7 +55,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | B17.01 | Completed | Dataset | Dated, synthetic source identities and labeled strategy outcomes · test(evaluation): establish unified opportunity evaluation dataset |
 | B17.02 | Completed | Scoring calibration | Compare known-positive and adequately solved cases across three perturbations of the provisional weights · test(scoring): evaluate and calibrate opportunity scoring |
 | B17.03 | Completed | Confidence calibration | Dated demand provenance limits high confidence while technical evidence keeps its existing treatment · fix(scoring): incorporate demand recency into confidence assessment |
-| B17.04 | Pending | Verdict evaluation | — |
+| B17.04 | Completed | Verdict evaluation | Prevent a mismatched source URL from justifying an extension · fix(agent): preserve strategy tradeoffs and source-backed eligibility |
 | B17.05 | Pending | Groq | — |
 | B17.06 | Pending | Ollama | — |
 | B17.07 | Pending | Security | — |

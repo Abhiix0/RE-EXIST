@@ -257,6 +257,7 @@ def _comparison(report: _Report, dossier: OpportunityDossier) -> None:
         if strategy.counterevidence_refs:
             report.row("Counterevidence", "Recorded", strategy.counterevidence_refs)
         report.items("Blockers", strategy.blockers)
+        report.items("Tradeoffs", strategy.tradeoffs)
         report.items("Unknowns", strategy.unknowns)
         report.items("Risks", [risk.title for risk in strategy.risks])
     if dossier.recommendation and (verdict := dossier.recommendation.assessment):
