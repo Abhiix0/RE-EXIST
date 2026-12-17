@@ -37,10 +37,13 @@ from reexist.models import (
     UnifiedVerdict,
     utc_now,
 )
+from reexist.models.cross_lifecycle import CrossLifecycleDiscovery
 from reexist.scoring import ConfidenceEvaluator, OpportunityScorer, VerdictResolver
 
 if TYPE_CHECKING:
     from reexist.afterlife import AfterlifePipeline
+    from reexist.afterlife.investigation.models import AfterlifeInvestigationOutput
+    from reexist.agent.cross_lifecycle_research import CrossLifecycleRepositoryResearch
     from reexist.beforelife import BeforelifePipeline
 
 # Type aliases for pipeline factory functions (async context managers)
@@ -49,6 +52,9 @@ BeforelifeFactory = Callable[
 ]
 AfterlifeFactory = Callable[
     [InvestigationRequest], AbstractAsyncContextManager["AfterlifePipeline"]
+]
+LinkedResearchFactory = Callable[
+    [InvestigationRequest], AbstractAsyncContextManager["CrossLifecycleRepositoryResearch"]
 ]
 _CONFIDENCE_ORDER = {
     ConfidenceLevel.INSUFFICIENT: 0,
@@ -101,6 +107,8 @@ class AgentOrchestrator:
         *,
         beforelife_factory: BeforelifeFactory | None = None,
         afterlife_factory: AfterlifeFactory | None = None,
+        linked_factory: LinkedResearchFactory | None = None,
+        on_afterlife_details: Callable[[AfterlifeInvestigationOutput], None] | None = None,
     ) -> InvestigationResult:
         """Execute investigation by routing to foundation(s) based on mode.
 
@@ -121,7 +129,20 @@ class AgentOrchestrator:
         if mode == InvestigationMode.BEFORELIFE:
             return self._assess(await self._route_beforelife(request, beforelife_factory))
         if mode == InvestigationMode.AFTERLIFE:
-            return self._assess(await self._route_afterlife(request, afterlife_factory))
+            return self._assess(
+                await self._route_afterlife(
+                    request, afterlife_factory, on_details=on_afterlife_details
+                )
+            )
+        if (
+            mode in {InvestigationMode.EXPLORE, InvestigationMode.COMPARE}
+            and linked_factory is not None
+            and beforelife_factory is not None
+            and afterlife_factory is not None
+        ):
+            return await self._run_linked_foundations(
+                request, beforelife_factory, afterlife_factory, linked_factory, on_afterlife_details
+            )
         if mode == InvestigationMode.EXPLORE:
             return await self._route_explore(request, beforelife_factory, afterlife_factory)
         if mode == InvestigationMode.COMPARE:
@@ -159,6 +180,8 @@ class AgentOrchestrator:
         self,
         request: InvestigationRequest,
         factory: AfterlifeFactory | None,
+        *,
+        on_details: Callable[[AfterlifeInvestigationOutput], None] | None = None,
     ) -> InvestigationResult:
         """Route single-foundation AFTERLIFE investigation."""
         if factory is None:
@@ -169,7 +192,9 @@ class AgentOrchestrator:
 
         try:
             async with factory(request) as pipeline:
-                return await pipeline.investigate(request)
+                if on_details is None:
+                    return await pipeline.investigate(request)
+                return await pipeline.investigate(request, on_details=on_details)
         except asyncio.CancelledError as exc:
             if isinstance(partial := getattr(exc, "result", None), InvestigationResult):
                 return partial
@@ -261,6 +286,139 @@ class AgentOrchestrator:
             )
         merged = self._merge_results(request, beforelife, afterlife, cancelled=cancelled)
         return self._assess_combined(merged, beforelife, afterlife)
+
+    async def _run_linked_foundations(
+        self,
+        request: InvestigationRequest,
+        beforelife_factory: BeforelifeFactory,
+        afterlife_factory: AfterlifeFactory,
+        linked_factory: LinkedResearchFactory,
+        on_afterlife_details: Callable[[AfterlifeInvestigationOutput], None] | None,
+    ) -> InvestigationResult:
+        """Follow one seed across foundations using explicit non-overlapping allocations."""
+        from reexist.agent.cross_lifecycle_research import LinkedDiscovery
+        from reexist.agent.recovery_candidates import investigate_recovery_candidate
+        from reexist.agent.repository_search import validated_problem
+        from reexist.agent.strategy_assessments import evaluate_strategies
+
+        limits = request.budget
+        if limits.max_requests < 3 or limits.max_tokens < 2000:
+            return await self._run_foundations(request, beforelife_factory, afterlife_factory)
+        discovery_requests = max(1, limits.max_requests // 5)
+        research_budget = limits.max_requests - discovery_requests
+        beforelife_budget = limits.model_copy(
+            update={"max_requests": research_budget // 2, "max_tokens": limits.max_tokens // 2}
+        )
+        afterlife_budget = limits.model_copy(
+            update={
+                "max_requests": research_budget - beforelife_budget.max_requests,
+                "max_tokens": limits.max_tokens - beforelife_budget.max_tokens,
+                "max_candidates": 1,
+            }
+        )
+        repository_request = request.model_copy(
+            update={"budget": limits.model_copy(update={"max_requests": discovery_requests})}
+        )
+        problem_request = request.model_copy(
+            update={"mode": InvestigationMode.BEFORELIFE, "budget": beforelife_budget}
+        )
+        recovery_request = request.model_copy(
+            update={"mode": InvestigationMode.AFTERLIFE, "budget": afterlife_budget}
+        )
+
+        def skipped(mode: InvestigationMode) -> InvestigationResult:
+            return InvestigationResult(
+                request_id=request.request_id,
+                mode=mode,
+                status=InvestigationStatus.PARTIAL,
+                summary=f"{mode.value.upper()}: no validated cross-lifecycle target was available.",
+                partial_info=PartialResultInfo(is_partial=True, incomplete_stages=[mode.value]),
+            )
+
+        beforelife = skipped(InvestigationMode.BEFORELIFE)
+        afterlife = skipped(InvestigationMode.AFTERLIFE)
+        links = LinkedDiscovery(CrossLifecycleDiscovery())
+        details: AfterlifeInvestigationOutput | None = None
+
+        def collect(output: AfterlifeInvestigationOutput) -> None:
+            nonlocal details
+            details = output
+            if on_afterlife_details:
+                on_afterlife_details(output)
+
+        async def research_problem(child: InvestigationRequest) -> InvestigationResult:
+            return await self._route_beforelife(child, beforelife_factory)
+
+        async def research_repository(child: InvestigationRequest) -> InvestigationResult:
+            return await self._route_afterlife(child, afterlife_factory, on_details=collect)
+
+        cancelled = False
+        try:
+            async with asyncio.timeout(limits.max_duration_seconds):
+                if request.target_repository:
+                    afterlife = await research_repository(recovery_request)
+                    report = (
+                        details.candidate_reports[0]
+                        if details and details.candidate_reports
+                        else None
+                    )
+                    if report and afterlife.status is not InvestigationStatus.CANCELLED:
+                        async with linked_factory(repository_request) as service:
+                            links, related_problem = await service.research_repository_problem(
+                                repository_request, problem_request, report, research_problem
+                            )
+                        if related_problem is not None:
+                            beforelife = related_problem
+                else:
+                    beforelife = await research_problem(problem_request)
+                    problem = validated_problem(beforelife)
+                    if problem and beforelife.status is not InvestigationStatus.CANCELLED:
+                        async with linked_factory(repository_request) as service:
+                            links = await service.discover(repository_request, problem)
+                        result = await investigate_recovery_candidate(
+                            recovery_request, links.discovery.relationships, research_repository
+                        )
+                        if result is not None:
+                            afterlife = result
+        except asyncio.CancelledError:
+            cancelled = True
+        except TimeoutError:
+            links.incomplete = links.budget_exhausted = True
+            links.discovery.uncertainties.append(
+                "The investigation deadline ended cross-lifecycle research."
+            )
+        except Exception as exc:
+            links.incomplete = True
+            links.errors.append(self._exception_to_error(exc, "cross_lifecycle"))
+
+        cancelled |= any(
+            source.status is InvestigationStatus.CANCELLED for source in (beforelife, afterlife)
+        )
+        merged = self._merge_results(request, beforelife, afterlife, cancelled=cancelled)
+        merged.cross_lifecycle = links.discovery
+        merged.evidence, evidence_unknowns = reconcile_evidence([merged.evidence, links.evidence])
+        merged.errors.extend(links.errors)
+        merged.unknowns.extend([*links.discovery.uncertainties, *evidence_unknowns])
+        if links.incomplete:
+            if merged.status is InvestigationStatus.COMPLETED:
+                merged.status = InvestigationStatus.PARTIAL
+            merged.partial_info.is_partial = True
+            merged.partial_info.incomplete_stages.append("cross_lifecycle")
+        merged.partial_info.budget_exhausted |= links.budget_exhausted
+        local_beforelife = self._assess(beforelife)
+        local_afterlife = self._assess(afterlife)
+        merged.comparison_synthesis = CrossEvidenceSynthesizer().synthesize(
+            local_beforelife, local_afterlife
+        )
+        merged.strategy_assessments = evaluate_strategies(merged, local_beforelife, local_afterlife)
+        confidence = ConfidenceEvaluator().evaluate_confidence(merged)
+        verdict = VerdictResolver().resolve_comparison(merged, confidence)
+        selected = next(
+            item for item in merged.strategy_assessments if item.strategy is verdict.verdict
+        )
+        score = selected.score or ScoreBreakdown()
+        merged.feasibility = selected.feasibility
+        return _attach_assessment(merged, score, confidence, verdict)
 
     def _split_budget(
         self,
