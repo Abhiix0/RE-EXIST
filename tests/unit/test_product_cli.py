@@ -174,3 +174,17 @@ def test_feedback_is_explicit_and_keeps_saved_result_unchanged(tmp_path, capsys)
     assert feedback[0]["rating"] == 3
     assert repository.get_result(result.investigation_id) == result
     database.close()
+
+
+def test_config_reports_credential_presence_without_values(monkeypatch, capsys) -> None:
+    monkeypatch.setenv("GITHUB_TOKEN", "test-private-session-token")
+    monkeypatch.setenv("REEXIST_LLM_PROVIDER", "groq")
+    monkeypatch.setenv("REEXIST_LLM_MODEL", "fixture-model")
+    monkeypatch.setenv("REEXIST_LLM_API_KEY", "test-private-model-credential")
+    assert run_cli(["config", "--json"]) == 0
+    out = capsys.readouterr().out
+    assert "test-private" not in out
+    config = json.loads(out)
+    assert config["providers"]["github_rest"] == "credential present"
+    assert config["inference"]["provider"] == "groq"
+    assert "credential present" in config["inference"]["status"]
