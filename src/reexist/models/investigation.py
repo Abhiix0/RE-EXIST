@@ -15,6 +15,7 @@ from reexist.models.assessments import (
     ScoreBreakdown,
 )
 from reexist.models.beforelife import OpportunityAssessment
+from reexist.models.cross_lifecycle import CrossLifecycleDiscovery
 from reexist.models.enums import (
     ConfidenceLevel,
     ErrorSeverity,
@@ -130,6 +131,7 @@ class InvestigationResult(ReexistBaseModel):
     confidence_assessment: ConfidenceAssessment | None = Field(default=None)
     opportunity_verdict: OpportunityVerdict | None = Field(default=None)
     comparison_synthesis: ComparisonSynthesis | None = Field(default=None)
+    cross_lifecycle: CrossLifecycleDiscovery | None = None
     started_at: AwareDatetime = Field(default_factory=utc_now)
     completed_at: AwareDatetime | None = Field(default=None)
 
