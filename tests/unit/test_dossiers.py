@@ -27,6 +27,53 @@ def test_dossier_contract_accepts_each_mode_with_absent_assessments(mode) -> Non
         OpportunityDossier.model_validate({**data, "schema_version": 2})
 
 
+@pytest.mark.parametrize("mode", [InvestigationMode.EXPLORE, InvestigationMode.COMPARE])
+def test_combined_dossier_preserves_synthesis_and_coverage(mode) -> None:
+    from tests.fixtures import make_completed_result
+    from tests.unit.test_scoring import _assessment
+
+    from reexist.dossiers import assemble_dossier
+    from reexist.models import InvestigationStatus, PartialResultInfo, UnifiedVerdict
+    from reexist.models.investigation import ComparisonSynthesis
+
+    result = make_completed_result(mode=mode)
+    result.beforelife_assessment = _assessment(result.evidence)
+    result.partial_info = PartialResultInfo(completed_stages=["BEFORELIFE", "AFTERLIFE"])
+    conflicting = result.evidence[0].model_copy(
+        update={"evidence_id": "ev-adverse", "is_contradictory": True}
+    )
+    result.evidence.append(conflicting)
+    if mode is InvestigationMode.COMPARE:
+        result.comparison_synthesis = ComparisonSynthesis(
+            rationale="Both proposals depend on unresolved compatibility findings.",
+            beforelife_verdict=UnifiedVerdict.BUILD,
+            afterlife_verdict=UnifiedVerdict.REVIVE,
+            shared_evidence=[result.evidence[0].to_reference()],
+            contradictory_evidence=[conflicting.to_reference()],
+            uncertainties=["Compatibility evidence conflicts."],
+        )
+    dossier = assemble_dossier(result, target_repository="example-org/dormant-tool")
+    assert dossier.creation is not None
+    assert dossier.comparison is not None
+    assert dossier.comparison.coverage == "both_foundations_completed"
+    assert dossier.comparison.synthesis == result.comparison_synthesis
+    assert dossier.recovery == []
+    assert dossier.creation.risks == []
+    assert any(item.is_contradictory for item in dossier.evidence)
+
+    partial = result.model_copy(
+        update={
+            "status": InvestigationStatus.PARTIAL,
+            "partial_info": PartialResultInfo(
+                is_partial=True, incomplete_stages=["AFTERLIFE"], completed_stages=["BEFORELIFE"]
+            ),
+        }
+    )
+    report = assemble_dossier(partial)
+    assert report.comparison is not None
+    assert report.comparison.coverage == "incomplete"
+
+
 def test_common_assembly_preserves_assessment_authority_without_rescoring() -> None:
     from tests.fixtures import make_completed_result
 

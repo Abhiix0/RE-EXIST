@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from reexist.afterlife.investigation.models import AfterlifeInvestigationOutput
 from reexist.beforelife.pipeline import BeforelifeInvestigationOutput
 from reexist.dossiers.creation import assemble_creation
 from reexist.dossiers.models import (
+    DossierComparison,
     DossierDiagnostic,
     DossierFinding,
     DossierRecommendation,
@@ -14,6 +17,21 @@ from reexist.dossiers.models import (
 from reexist.dossiers.recovery import assemble_recovery
 from reexist.models import ClaimEpistemicStatus, InvestigationMode, InvestigationResult
 from reexist.models.enums import InvestigationStatus
+
+_COMBINED_MODES = {InvestigationMode.EXPLORE, InvestigationMode.COMPARE}
+
+
+def _comparison(result: InvestigationResult) -> DossierComparison | None:
+    if result.mode not in _COMBINED_MODES:
+        return None
+    coverage: Literal["incomplete", "both_foundations_completed", "unreported"]
+    if result.status is not InvestigationStatus.COMPLETED or result.partial_info.is_partial:
+        coverage = "incomplete"
+    elif {"BEFORELIFE", "AFTERLIFE"} <= set(result.partial_info.completed_stages):
+        coverage = "both_foundations_completed"
+    else:
+        coverage = "unreported"
+    return DossierComparison(coverage=coverage, synthesis=result.comparison_synthesis)
 
 
 def _recommendation(result: InvestigationResult) -> DossierRecommendation | None:
@@ -55,7 +73,7 @@ def _validate_details(
     request_id: str,
     investigation_id: str,
 ) -> None:
-    if result.mode not in {mode, InvestigationMode.EXPLORE, InvestigationMode.COMPARE}:
+    if result.mode is not mode and result.mode not in _COMBINED_MODES:
         raise ValueError("Foundation details do not apply to this investigation mode.")
     if request_id != result.request_id or (
         result.mode is mode and investigation_id != result.investigation_id
@@ -150,4 +168,5 @@ def assemble_dossier(
         ],
         creation=creation,
         recovery=assemble_recovery(result, afterlife_details, target_repository),
+        comparison=_comparison(result),
     ).model_copy(deep=True)

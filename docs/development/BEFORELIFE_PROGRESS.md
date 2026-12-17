@@ -40,4 +40,5 @@ Checks used the temporary uv cache and a workspace-local pytest base directory.
 | B16.03 | Deterministic projection preserves recorded assessment authority, evidence and unknowns. | `feat(dossiers): implement shared evidence-backed dossier assembly` |
 | B16.04 | Creation projection covers persisted problem and demand plus source-linked detailed workflows. | `feat(dossiers): assemble creation opportunity assessments` |
 | B16.05 | Real mocked AFTERLIFE pipeline feeds repository findings, with explicit persisted-data fallback. | `feat(dossiers): assemble repository recovery assessments` |
+| B16.06 | EXPLORE and COMPARE preserve existing proposals and evidence links with explicit foundation coverage. | `feat(dossiers): assemble cross-foundation strategy comparisons` |
 | Pending B16 checkpoints | | |
