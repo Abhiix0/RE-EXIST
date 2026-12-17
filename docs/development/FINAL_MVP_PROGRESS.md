@@ -63,7 +63,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | B17.09 | Completed | Live evaluation | Three anonymous GitHub tests passed and two bounded production checks recorded · docs(evaluation): record bounded real-world provider findings |
 | B17.10 | Completed | Intelligence report | Document verified evaluation and distinguish live provider limitations · docs(evaluation): record final intelligence readiness assessment |
 | A19.01 | Completed | PRD reconciliation | Reconcile current implementation with the original PRD and verified coverage · docs(release): reconcile final MVP requirements and implementation |
-| A19.02 | Pending | Distributions | — |
+| A19.02 | Completed | Distributions | Wheel and sdist contents inspected and both installed in fresh Python 3.12 environments · build(reexist): finalize verified package distribution |
 | A19.03 | Pending | Platforms | — |
 | A19.04 | Pending | Release security | — |
 | A19.05 | Pending | Documentation | — |
