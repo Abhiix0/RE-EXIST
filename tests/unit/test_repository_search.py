@@ -76,3 +76,58 @@ async def test_repository_search_uses_validated_problem_and_allocation() -> None
 
 def test_missing_demand_sources_do_not_trigger_repository_search() -> None:
     assert validated_problem(problem_result().model_copy(update={"evidence": []})) is None
+
+
+def test_repository_relevance_requires_documented_capability() -> None:
+    from reexist.afterlife.discovery.models import DiscoveryCandidate
+    from reexist.agent.repository_relationships import assess_repository_relationship
+    from reexist.intelligence.github.models import GitHubFileContent
+    from reexist.models.cross_lifecycle import RelationshipStatus
+
+    problem = validated_problem(problem_result())
+    assert problem is not None
+    candidate = DiscoveryCandidate.model_validate(
+        {
+            "repository": {
+                "id": 1,
+                "owner": "org",
+                "name": "detect-lockfile-drift",
+                "full_name": "org/detect-lockfile-drift",
+                "html_url": "https://github.com/org/detect-lockfile-drift",
+                "default_branch": "main",
+                "created_at": "2020-01-01T00:00:00Z",
+                "updated_at": "2021-01-01T00:00:00Z",
+            }
+        }
+    )
+    relationship, _ = assess_repository_relationship(problem, candidate, investigation_id="run")
+    assert relationship.status is RelationshipStatus.PLAUSIBLE
+
+    readme = GitHubFileContent.model_validate(
+        {
+            "name": "README.md",
+            "path": "README.md",
+            "sha": "abcdef0",
+            "size": 80,
+            "type": "file",
+            "html_url": "https://github.com/org/detect-lockfile-drift/blob/main/README.md",
+            "decoded_text": "This tool can detect lockfile drift before deployment.",
+        }
+    )
+    relationship, records = assess_repository_relationship(
+        problem, candidate, investigation_id="run", readme=readme
+    )
+    assert relationship.status is RelationshipStatus.CONFIRMED
+    assert relationship.evidence_refs == [records[0].to_reference()]
+
+    for text in (
+        "This tool can store lockfiles. It cannot detect lockfile drift.",
+        "This tool can detect lockfile drift only in a future release.",
+    ):
+        unsupported, _ = assess_repository_relationship(
+            problem,
+            candidate,
+            investigation_id="run",
+            readme=readme.model_copy(update={"decoded_text": text}),
+        )
+        assert unsupported.status is RelationshipStatus.PLAUSIBLE

@@ -22,7 +22,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | J00.04 | Completed | Execution contracts | Document parent ownership, bounded children and parent-only persistence · docs(core): establish cross-lifecycle execution contracts |
 | J00.05 | Completed | Contract verification | Legacy records roundtrip with empty optional fields. Run full phase gates · test(core): verify cross-lifecycle contract compatibility |
 | J01.01 | Completed | Problem-to-repository discovery | Search actual validated cluster with repository discovery and preserve diagnostics · feat(intelligence): match validated problems to repository implementations |
-| J01.02 | Pending | Relationship validation | — |
+| J01.02 | Completed | Relationship validation | Separate metadata overlap from positive workflow capability in attributable repository documentation · feat(intelligence): validate problem-to-repository relationships |
 | J01.03 | Pending | Recovery candidates | — |
 | J01.04 | Pending | Maintained alternatives | — |
 | J01.05 | Pending | Repository-to-problem discovery | — |
