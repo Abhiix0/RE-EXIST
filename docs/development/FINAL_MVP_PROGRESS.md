@@ -40,7 +40,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | J03.02 | Completed | Parent budgets | Parent request accounting and shared HTTP response bytes span child providers · fix(core): enforce investigation-wide cross-lifecycle budgets |
 | J03.03 | Completed | Cancellation and partial results | Preserve completed relationships during cancellation and use only the seed under small budgets · fix(core): preserve bounded investigation lifecycle semantics |
 | J03.04 | Completed | Detailed persistence | Migration 3 stores typed foundation details alongside the parent result and evidence · feat(memory): persist complete cross-foundation investigation results |
-| J03.05 | Pending | History and regeneration | — |
+| J03.05 | Completed | History and regeneration | Regenerate dossiers from original requests, results and snapshots without opening providers · feat(memory): unify investigation history and dossier regeneration |
 | J03.06 | Pending | Runtime evaluation | — |
 | A18.01 | Pending | Command architecture | — |
 | A18.02 | Pending | BEFORELIFE | — |

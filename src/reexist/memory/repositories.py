@@ -231,6 +231,27 @@ class InvestigationRepository:
             return None
         return InvestigationResult.model_validate_json(row["result_json"])
 
+    def get_saved(
+        self, investigation_id: str
+    ) -> tuple[InvestigationRequest, InvestigationResult, str | None] | None:
+        """Read the original request, result and optional details in one snapshot."""
+        row = (
+            self._db.connect()
+            .execute(
+                "SELECT request_json, result_json, details_json FROM investigations "
+                "WHERE investigation_id = ?",
+                (investigation_id,),
+            )
+            .fetchone()
+        )
+        if row is None or row["result_json"] is None:
+            return None
+        return (
+            InvestigationRequest.model_validate_json(row["request_json"]),
+            InvestigationResult.model_validate_json(row["result_json"]),
+            row["details_json"],
+        )
+
     def list_investigations(
         self,
         *,

@@ -39,6 +39,35 @@ async def test_runtime_routes_existing_foundation_and_stores_single_result(tmp_p
         db.close()
 
 
+def test_dossier_regenerates_saved_result_and_respects_deletion(tmp_path) -> None:
+    from reexist.dossiers.saved import load_dossier
+    from reexist.memory import InvestigationRepository
+    from reexist.models import InvestigationResult
+
+    db = SQLiteDatabase(tmp_path / "history.db")
+    try:
+        db.initialize()
+        repository = InvestigationRepository(db)
+        request = InvestigationRequest(mode="beforelife", objective="Detect API contract drift")
+        result = InvestigationResult(
+            request_id=request.request_id,
+            mode=request.mode,
+            status="partial",
+            summary="Some observations were unavailable.",
+            partial_info={"is_partial": True},
+        )
+        assert repository.get_saved(result.investigation_id) is None
+        repository.save_result(request, result)
+        report = load_dossier(repository, result.investigation_id)
+        assert report is not None
+        assert report.objective == request.objective
+        assert report.executive_summary == result.summary
+        assert repository.delete_investigation(result.investigation_id)
+        assert load_dossier(repository, result.investigation_id) is None
+    finally:
+        db.close()
+
+
 @pytest.mark.asyncio
 async def test_runtime_request_children_cannot_renew_the_parent_allocation() -> None:
     from reexist.tools.budget import RequestBudgetExhaustedError, RequestBudgetTracker
