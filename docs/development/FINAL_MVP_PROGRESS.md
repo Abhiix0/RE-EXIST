@@ -8,7 +8,7 @@ urllib3 SOCKS dependency warning. Checks used the temporary uv cache and a
 workspace-local pytest base directory. F00.02 required zero source fixes.
 
 Phases proceed in order. Each phase depends on the preceding acceptance checks.
-The next implementation checkpoint is B17.01. Commit subjects and hashes in Git
+The next implementation checkpoint is A19.01. Commit subjects and hashes in Git
 identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 
 | Checkpoint | Status | Scope | Verification and commit |
@@ -61,7 +61,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | B17.07 | Completed | Security | Reject credentials in HTTP URLs, unchecked redirects and misattributed dossier confirmations · fix(security): harden research and agent execution boundaries |
 | B17.08 | Completed | Lifecycle tests | Cap combined candidate slots and verify bounded CLI and dossier replay · fix(core): enforce aggregate candidate allocations |
 | B17.09 | Completed | Live evaluation | Three anonymous GitHub tests passed and two bounded production checks recorded · docs(evaluation): record bounded real-world provider findings |
-| B17.10 | Pending | Intelligence report | — |
+| B17.10 | Completed | Intelligence report | Document verified evaluation and distinguish live provider limitations · docs(evaluation): record final intelligence readiness assessment |
 | A19.01 | Pending | PRD reconciliation | — |
 | A19.02 | Pending | Distributions | — |
 | A19.03 | Pending | Platforms | — |
