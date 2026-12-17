@@ -9,6 +9,7 @@ from pydantic import AnyUrl, AwareDatetime, Field, model_validator
 from reexist.afterlife.demand import DemandStatus
 from reexist.afterlife.recovery.models import ModernizationTask, RecoveryStrategyOption
 from reexist.beforelife.mvp import CreationRoadmapItem
+from reexist.dossiers.evidence import DossierEvidenceIssue, normalize_evidence
 from reexist.models import (
     AlternativeSolution,
     CompetitorAssessment,
@@ -141,13 +142,15 @@ class OpportunityDossier(ReexistBaseModel):
     unknowns: list[str] = Field(default_factory=list)
     next_actions: list[str] = Field(default_factory=list)
     evidence: list[EvidenceRecord] = Field(default_factory=list)
+    evidence_issues: list[DossierEvidenceIssue] = Field(default_factory=list)
     diagnostics: list[DossierDiagnostic] = Field(default_factory=list)
     creation: CreationDossierAssessment | None = None
     recovery: list[RecoveryDossierAssessment] = Field(default_factory=list)
     comparison: DossierComparison | None = None
 
     @model_validator(mode="after")
-    def _validate_timestamps(self) -> Self:
+    def _validate_report(self) -> Self:
         if self.completed_at is not None and self.completed_at < self.started_at:
             raise ValueError("Dossier completion cannot precede investigation start.")
+        normalize_evidence(self)
         return self

@@ -74,6 +74,72 @@ def test_combined_dossier_preserves_synthesis_and_coverage(mode) -> None:
     assert report.comparison.coverage == "incomplete"
 
 
+def test_dossier_reconciles_duplicates_conflicts_and_wrong_source_tuples() -> None:
+    from tests.fixtures import make_completed_result
+
+    from reexist.dossiers import assemble_dossier
+    from reexist.models import EvidenceReference, ScoreBreakdown, ScoreDimension, SourceType
+
+    result = make_completed_result()
+    original = result.evidence[0]
+    conflict = original.model_copy(update={"evidence_id": "conflict"})
+    foreign = original.model_copy(
+        update={"evidence_id": "foreign", "investigation_id": "different-investigation"}
+    )
+    adverse = original.model_copy(update={"evidence_id": "adverse", "is_contradictory": True})
+    result.evidence.extend(
+        [
+            original.model_copy(deep=True),
+            conflict,
+            conflict.model_copy(update={"claim": "A different claim for the same evidence ID."}),
+            foreign,
+            adverse,
+        ]
+    )
+    assert result.feasibility is not None
+    result.feasibility.evidence_refs = [
+        original.to_reference(),
+        original.to_reference(),
+        conflict.to_reference(),
+        EvidenceReference(
+            evidence_id="adverse", source_url=original.source_url, source_type=SourceType.OTHER
+        ),
+        EvidenceReference(
+            evidence_id=original.evidence_id,
+            source_url="https://example.org/wrong-source",
+            source_type=original.source_type,
+        ),
+        EvidenceReference(
+            evidence_id="missing", source_url=original.source_url, source_type=original.source_type
+        ),
+    ]
+    result.score_breakdown = ScoreBreakdown(
+        dimension_rationales={
+            ScoreDimension.DEMAND_EVIDENCE: "Observed demand. Evidence: ev-001, conflict, missing."
+        }
+    )
+    dossier = assemble_dossier(result)
+    assert [item.evidence_id for item in dossier.evidence] == ["ev-001", "adverse"]
+    assert dossier.evidence[0].retrieved_at == original.retrieved_at
+    assert dossier.evidence[1].is_contradictory
+    assert dossier.feasibility is not None
+    assert dossier.feasibility.evidence_refs == [original.to_reference()]
+    assert {issue.reason for issue in dossier.evidence_issues} == {
+        "duplicate_record",
+        "foreign_record",
+        "ambiguous_id",
+        "source_mismatch",
+        "missing",
+    }
+    assert dossier.score_breakdown is not None
+    assert (
+        dossier.score_breakdown.dimension_rationales[ScoreDimension.DEMAND_EVIDENCE]
+        == "Observed demand. Evidence: ev-001."
+    )
+    assert OpportunityDossier.model_validate_json(dossier.model_dump_json()) == dossier
+    assert len(result.evidence) == 6
+
+
 def test_common_assembly_preserves_assessment_authority_without_rescoring() -> None:
     from tests.fixtures import make_completed_result
 
