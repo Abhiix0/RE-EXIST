@@ -555,6 +555,13 @@ def test_request_budget_exhaustion_produces_partial_result(
     )
     assert result["partial_info"]["budget_exhausted"] is True
 
+    assert run_cli([arg for arg in args if arg != "--json"], github_config=GitHubConfig()) in {0, 1}
+    rendered = capsys.readouterr().out
+    assert "GitHub" in rendered
+    assert "Budget limited" in rendered
+    assert "Disabled" in rendered
+    assert "3 / 3" in rendered
+
 
 @pytest.mark.asyncio
 async def test_duration_budget_exhaustion_produces_partial_result() -> None:

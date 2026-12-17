@@ -24,6 +24,7 @@ from reexist.afterlife.investigation import (
 )
 from reexist.cli.app import DiscoveryFactory, PipelineFactory
 from reexist.cli.presentation import make_console, terminal_text
+from reexist.cli.presentation.diagnostics import render_diagnostics
 from reexist.cli.presentation.discovery import render_discovery
 from reexist.cli.presentation.investigation import render_investigation
 from reexist.cli.presentation.progress import InvestigationProgress
@@ -126,9 +127,17 @@ async def run_investigate_command(
     if args.json_output:
         print(result.model_dump_json(indent=2))
     else:
-        render_investigation(
-            make_console(), result, repository=request.target_repository, details=details
-        )
+        console = make_console()
+        render_investigation(console, result, repository=request.target_repository, details=details)
+        if details is not None:
+            render_diagnostics(
+                console,
+                details,
+                request.budget,
+                cache_enabled=cache is not None
+                and pipeline_factory is None
+                and "depsdev" not in disabled,
+            )
 
     return 1 if result.status == InvestigationStatus.FAILED else 0
 
@@ -161,7 +170,7 @@ async def run_discover_command(
     if args.json_output:
         print(result.model_dump_json(indent=2))
     else:
-        render_discovery(make_console(), result)
+        render_discovery(make_console(), result, request_limit=req.request_budget)
 
     return 1 if (not result.candidates and result.errors) else 0
 

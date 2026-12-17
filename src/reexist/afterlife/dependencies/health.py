@@ -12,12 +12,14 @@ from pydantic import AnyUrl, Field, ValidationError
 
 from reexist.afterlife.dependencies.inventory import DependencyEntry, DependencyInventory
 from reexist.intelligence.depsdev import (
+    DepsDevBudgetExhaustedError,
     DepsDevClient,
     DepsDevClientError,
     DepsDevDependencyNode,
     DepsDevNotFoundError,
 )
 from reexist.intelligence.pypi import (
+    PyPIBudgetExhaustedError,
     PyPIClient,
     PyPIClientError,
     PyPINotFoundError,
@@ -147,6 +149,9 @@ async def assess_dependency_health(
             errors.append(
                 InvestigationError(
                     code="PYPI_HEALTH_ERROR",
+                    details={"budget_limited": "true"}
+                    if isinstance(exc, PyPIBudgetExhaustedError)
+                    else {},
                     message=f"PyPI package lookup failed: {type(exc).__name__}.",
                     component="afterlife.dependencies.health",
                     severity=ErrorSeverity.RECOVERABLE,
@@ -257,6 +262,9 @@ async def assess_dependency_health(
                 errors.append(
                     InvestigationError(
                         code="DEPS_DEV_GRAPH_ERROR",
+                        details={"budget_limited": "true"}
+                        if isinstance(exc, DepsDevBudgetExhaustedError)
+                        else {},
                         message=f"deps.dev dependency graph lookup failed: {type(exc).__name__}.",
                         component="afterlife.dependencies.health",
                         severity=ErrorSeverity.RECOVERABLE,

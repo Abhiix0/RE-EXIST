@@ -9,7 +9,7 @@ from reexist.afterlife.discovery import DiscoveryResult
 from reexist.cli.presentation import fields, panel, table, text
 
 
-def render_discovery(console: Console, result: DiscoveryResult) -> None:
+def render_discovery(console: Console, result: DiscoveryResult, *, request_limit: int) -> None:
     """Show ranking inputs and the search's observed coverage."""
     console.print(
         panel(
@@ -79,6 +79,10 @@ def render_discovery(console: Console, result: DiscoveryResult) -> None:
         console.print(candidates)
 
     diagnostics = result.diagnostics
+    requests = f"GitHub requests: {diagnostics.requests_used} / {request_limit}"
+    if diagnostics.budget_exhausted:
+        requests += " | Budget exhausted"
+    console.print(text(requests, style="partial" if diagnostics.budget_exhausted else "muted"))
     if result.partial_info.is_partial:
         reason = result.partial_info.reason or "Search coverage is incomplete."
         console.print(text(f"Partial discovery: {reason}", style="partial"))

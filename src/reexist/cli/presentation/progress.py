@@ -71,8 +71,6 @@ class InvestigationProgress:
     def record(self, event: AfterlifeProgressEvent) -> None:
         """Record a reported state and its optional measured budget."""
         if event.stage == "providers":
-            if self.live is None:
-                self.console.print(text(event.message, style="muted"))
             return
         self.last_event = event
         self._set_state(event.stage, event.state)
