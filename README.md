@@ -66,6 +66,8 @@ A shared cross-lifecycle intelligence layer compares creation, revival, moderniz
 - **[uv](https://docs.astral.sh/uv/)**
 
 No API keys or paid services are required to install the package or run the offline test suite.
+See [installation and troubleshooting](docs/release/INSTALLATION.md) for wheel installation,
+provider configuration, database locations and common failures.
 
 ### Installation & Local Setup
 
