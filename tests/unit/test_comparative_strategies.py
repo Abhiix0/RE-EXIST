@@ -97,3 +97,58 @@ def test_recovery_does_not_treat_unknown_or_denied_license_as_permission() -> No
             if item.strategy is UnifiedVerdict.REVIVE
         )
         assert assessed.applicability is expected
+
+
+def test_comparative_verdict_prefers_adequate_existing_solution_over_higher_score() -> None:
+    from reexist.models import (
+        ConfidenceAssessment,
+        InvestigationResult,
+        ScoreBreakdown,
+        UnifiedVerdict,
+    )
+    from reexist.models.investigation import StrategyApplicability, StrategyAssessment
+    from reexist.scoring import VerdictResolver
+
+    result = InvestigationResult.model_validate(
+        {
+            "request_id": "run",
+            "mode": "compare",
+            "status": "completed",
+            "summary": "Both foundations compared viable options.",
+            "verdict": "investigate",
+            "completed_at": "2026-01-02T00:00:00Z",
+            "started_at": "2026-01-01T00:00:00Z",
+        }
+    )
+    result.strategy_assessments = [
+        StrategyAssessment(
+            strategy=UnifiedVerdict.BUILD,
+            applicability=StrategyApplicability.ELIGIBLE,
+            rationale="Building is technically feasible.",
+            score=ScoreBreakdown(weighted_total=93),
+        ),
+        StrategyAssessment(
+            strategy=UnifiedVerdict.PASS,
+            applicability=StrategyApplicability.ELIGIBLE,
+            rationale="An evaluated maintained solution meets the need.",
+        ),
+        StrategyAssessment(
+            strategy=UnifiedVerdict.INVESTIGATE,
+            applicability=StrategyApplicability.ELIGIBLE,
+            rationale="Review remaining evidence and uncertainties.",
+        ),
+    ]
+    confidence = ConfidenceAssessment.model_validate(
+        {
+            "level": "moderate",
+            "source_reliability_summary": "Two independent sources.",
+            "independent_evidence_count": 2,
+            "rationale": "Coverage and support were verified.",
+        }
+    )
+    resolver = VerdictResolver()
+    verdict = resolver.resolve_comparison(result, confidence)
+    assert verdict.verdict is UnifiedVerdict.PASS
+    assert UnifiedVerdict.BUILD in verdict.rejected_strategies
+    disputed = confidence.model_copy(update={"contradiction_count": 1})
+    assert resolver.resolve_comparison(result, disputed).verdict is UnifiedVerdict.INVESTIGATE

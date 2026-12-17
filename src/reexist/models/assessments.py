@@ -106,3 +106,6 @@ class OpportunityVerdict(ReexistBaseModel):
     key_evidence_refs: list[EvidenceReference] = Field(default_factory=list)
     unresolved_uncertainties: list[str] = Field(default_factory=list)
     eligibility_gate_passed: bool = Field(default=True)
+    rejected_strategies: dict[UnifiedVerdict, str] = Field(default_factory=dict)
+    counterevidence_refs: list[EvidenceReference] = Field(default_factory=list)
+    validation_steps: list[str] = Field(default_factory=list)

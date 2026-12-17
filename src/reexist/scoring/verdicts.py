@@ -15,6 +15,7 @@ from reexist.models import (
     ScoreBreakdown,
     UnifiedVerdict,
 )
+from reexist.models.investigation import StrategyApplicability
 from reexist.scoring.evidence import independent_records
 
 _ACTIONABLE_CONFIDENCE = {ConfidenceLevel.HIGH, ConfidenceLevel.MODERATE}
@@ -22,6 +23,69 @@ _ACTIONABLE_CONFIDENCE = {ConfidenceLevel.HIGH, ConfidenceLevel.MODERATE}
 
 class VerdictResolver:
     """Resolve a PRD verdict and show why the eligibility and evidence support it."""
+
+    def resolve_comparison(
+        self,
+        result: InvestigationResult,
+        confidence: ConfidenceAssessment,
+    ) -> OpportunityVerdict:
+        """Select by documented coverage and feasibility without comparing standalone totals."""
+        strategies = {assessment.strategy: assessment for assessment in result.strategy_assessments}
+        eligible = {
+            strategy
+            for strategy, assessment in strategies.items()
+            if assessment.applicability is StrategyApplicability.ELIGIBLE
+        }
+        priority = (
+            UnifiedVerdict.PASS,
+            UnifiedVerdict.EXTEND,
+            UnifiedVerdict.REVIVE,
+            UnifiedVerdict.MODERNIZE,
+            UnifiedVerdict.BUILD,
+            UnifiedVerdict.REIMAGINE,
+            UnifiedVerdict.PROTOTYPE,
+            UnifiedVerdict.PRESERVE,
+        )
+        can_choose = (
+            result.status is InvestigationStatus.COMPLETED
+            and confidence.level is not ConfidenceLevel.INSUFFICIENT
+            and confidence.contradiction_count == 0
+        )
+        selected = next(
+            (candidate for candidate in priority if can_choose and candidate in eligible),
+            UnifiedVerdict.INVESTIGATE,
+        )
+        assessment = strategies.get(selected)
+        if assessment is None:
+            return OpportunityVerdict(
+                verdict=UnifiedVerdict.INVESTIGATE,
+                rationale="The comparison has no validated strategy assessment.",
+                confidence=confidence.level,
+                unresolved_uncertainties=confidence.missing_information,
+                eligibility_gate_passed=False,
+            )
+        rejected = {
+            strategy: (
+                f"{selected.value.upper()} takes precedence for the evaluated workflow."
+                if strategy in eligible and selected is not UnifiedVerdict.INVESTIGATE
+                else item.rationale
+            )
+            for strategy, item in strategies.items()
+            if strategy is not selected
+        }
+        unknowns = list(dict.fromkeys([*assessment.unknowns, *confidence.missing_information]))
+        return OpportunityVerdict(
+            verdict=selected,
+            rationale=assessment.rationale,
+            confidence=confidence.level,
+            key_evidence_refs=assessment.evidence_refs[:10],
+            counterevidence_refs=assessment.counterevidence_refs[:10],
+            rejected_strategies=rejected,
+            unresolved_uncertainties=unknowns,
+            validation_steps=unknowns[:5],
+            eligibility_gate_passed=selected
+            not in {UnifiedVerdict.INVESTIGATE, UnifiedVerdict.PASS},
+        )
 
     def resolve_verdict(
         self,
