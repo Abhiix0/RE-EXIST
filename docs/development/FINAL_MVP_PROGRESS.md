@@ -18,7 +18,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | F00.03 | Completed | Execution ledger | This ledger commit · gates rerun at the F00 boundary |
 | J00.01 | Completed | Relationship contracts | Typed links and source requirement verified by fixture · feat(core): define cross-lifecycle relationship contracts |
 | J00.02 | Completed | Strategy assessments | Eligibility, effort, confidence, and optional scoring retained · feat(core): define strategy-specific assessment contracts |
-| J00.03 | Pending | Evidence integrity | — |
+| J00.03 | Completed | Evidence integrity | Validate ID, URL and type before scoring, confidence or verdict attribution · fix(evidence): enforce complete evidence reference integrity |
 | J00.04 | Pending | Execution contracts | — |
 | J00.05 | Pending | Contract verification | — |
 | J01.01 | Pending | Problem-to-repository discovery | — |

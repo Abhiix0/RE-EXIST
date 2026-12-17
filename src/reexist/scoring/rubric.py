@@ -6,6 +6,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from reexist.evidence.references import EvidenceIndex
 from reexist.models import (
     DEFAULT_SCORE_WEIGHTS,
     ConfidenceLevel,
@@ -50,8 +51,8 @@ class _Dimension:
 
 
 def _linked(references: Iterable[EvidenceReference], result: InvestigationResult) -> str:
-    valid = {item.evidence_id for item in result.evidence}
-    ids = list(dict.fromkeys(ref.evidence_id for ref in references if ref.evidence_id in valid))
+    index = EvidenceIndex(result.evidence)
+    ids = list(dict.fromkeys(ref.evidence_id for ref in references if index.resolve(ref)))
     return f" Evidence: {', '.join(ids[:8])}." if ids else ""
 
 

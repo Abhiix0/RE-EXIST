@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from reexist.evidence.references import EvidenceIndex
 from reexist.models import (
     ConfidenceAssessment,
     ConfidenceLevel,
@@ -177,7 +178,7 @@ class VerdictResolver:
                 "The available findings leave material questions unresolved.",
             ),
         )
-        records = {item.evidence_id: item for item in result.evidence}
+        index = EvidenceIndex(result.evidence)
         preferred = [
             *(feasibility.evidence_refs if feasibility else []),
             *(competitors.evidence_refs if competitors else []),
@@ -186,12 +187,14 @@ class VerdictResolver:
             *(ref for risk in result.risks if risk.is_blocker for ref in risk.evidence_refs),
         ]
         selected = {
-            ref.evidence_id: records[ref.evidence_id].to_reference()
+            ref.evidence_id: record.to_reference()
             for ref in preferred
-            if ref.evidence_id in records
+            if (record := index.resolve(ref)) is not None
         }
         for record in independent_records(result.evidence):
-            selected.setdefault(record.evidence_id, record.to_reference())
+            canonical = record.to_reference()
+            if index.resolve(canonical):
+                selected.setdefault(record.evidence_id, canonical)
         if not selected:
             uncertainty.append("No supporting source reference is available.")
         return OpportunityVerdict(

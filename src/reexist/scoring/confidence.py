@@ -1,5 +1,6 @@
 """Epistemic confidence independent of suitability."""
 
+from reexist.evidence.references import EvidenceIndex
 from reexist.models import (
     ClaimEpistemicStatus,
     ConfidenceAssessment,
@@ -14,6 +15,7 @@ class ConfidenceEvaluator:
     """Assess provenance, adequacy and contradictions according to PRD section 15."""
 
     def evaluate_confidence(self, result: InvestigationResult) -> ConfidenceAssessment:
+        index = EvidenceIndex(result.evidence)
         independent = independent_records(result.evidence)
         reliable = [record for record in independent if reliable_observation(record)]
         contradictions = independent_records(
@@ -21,7 +23,9 @@ class ConfidenceEvaluator:
         )
         if result.comparison_synthesis and result.comparison_synthesis.contradictory_evidence:
             disputed = {
-                ref.evidence_id for ref in result.comparison_synthesis.contradictory_evidence
+                ref.evidence_id
+                for ref in result.comparison_synthesis.contradictory_evidence
+                if index.resolve(ref) is not None
             }
             # If the merge identifies a dispute with no individually flagged
             # item, retain that uncertainty as one unresolved conflict.
@@ -38,24 +42,25 @@ class ConfidenceEvaluator:
         if result.partial_info.incomplete_stages:
             missing.append("One or more investigation stages are incomplete.")
 
-        refs: set[str] = set()
+        refs = []
         if result.beforelife_assessment is not None:
-            refs.update(
-                ref.evidence_id
-                for ref in result.beforelife_assessment.demand.supporting_evidence_refs
-            )
+            refs.extend(result.beforelife_assessment.demand.supporting_evidence_refs)
         if result.feasibility is not None:
-            refs.update(ref.evidence_id for ref in result.feasibility.evidence_refs)
-        support_ids = {
-            record.evidence_id
-            for record in result.evidence
-            if record.epistemic_status
-            in {
+            refs.extend(result.feasibility.evidence_refs)
+        missing_refs = any(
+            (record := index.resolve(ref)) is None
+            or record.epistemic_status
+            not in {
                 ClaimEpistemicStatus.VERIFIED_OBSERVATION,
                 ClaimEpistemicStatus.REASONABLE_INFERENCE,
             }
-        }
-        missing_refs = refs - support_ids
+            for ref in refs
+        )
+        if result.comparison_synthesis:
+            missing_refs |= any(
+                index.resolve(ref) is None
+                for ref in result.comparison_synthesis.contradictory_evidence
+            )
         if missing_refs:
             missing.append("One or more assessment references lack source-backed evidence.")
 
