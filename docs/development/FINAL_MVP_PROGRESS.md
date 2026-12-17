@@ -34,7 +34,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | J02.03 | Completed | Eligibility | Separate unknown licensing and documented hard blockers; require referenced extension gaps · fix(agent): enforce comparative strategy eligibility boundaries |
 | J02.04 | Completed | Comparative verdict | Compare source-backed strategies without selecting by standalone scores · feat(agent): synthesize evidence-backed comparative verdicts |
 | J02.05 | Completed | Orchestration | Follow a validated seed across the foundations using the shared orchestrator · feat(agent): orchestrate bidirectional cross-lifecycle investigations |
-| J02.06 | Pending | Comparative dossiers | — |
+| J02.06 | Completed | Comparative dossiers | Export strategy eligibility, sources, unknowns and relationships through the existing dossier · feat(dossiers): assemble complete cross-lifecycle strategy comparisons |
 | J02.07 | Pending | Strategy evaluation fixtures | — |
 | J03.01 | Pending | Runtime composition | — |
 | J03.02 | Pending | Parent budgets | — |

@@ -232,6 +232,37 @@ def _comparison(report: _Report, dossier: OpportunityDossier) -> None:
         return
     report.heading("Strategy comparison")
     report.row("Foundation coverage", comparison.coverage.replace("_", " "))
+    if comparison.relationships:
+        for relationship in comparison.relationships.relationships:
+            report.row(
+                relationship.implementation.repository,
+                f"{relationship.status.value} | {relationship.problem_description}",
+                relationship.evidence_refs,
+            )
+            if relationship.surviving_problem:
+                report.row("Current problem assessment", relationship.surviving_problem.value)
+            report.items("Relationship uncertainty", relationship.uncertainties)
+        for alternative in comparison.relationships.maintained_alternatives:
+            report.row("Maintained alternative", alternative.repository, alternative.evidence_refs)
+    for strategy in comparison.strategies:
+        report.row(
+            strategy.strategy.value.upper(),
+            f"{strategy.applicability.value.replace('_', ' ')} | {strategy.rationale}",
+            strategy.evidence_refs,
+        )
+        if strategy.estimated_effort:
+            report.row("Estimated effort", strategy.estimated_effort)
+        if strategy.feasibility:
+            report.row("Feasibility", strategy.feasibility.technical_summary)
+        if strategy.counterevidence_refs:
+            report.row("Counterevidence", "Recorded", strategy.counterevidence_refs)
+        report.items("Blockers", strategy.blockers)
+        report.items("Unknowns", strategy.unknowns)
+        report.items("Risks", [risk.title for risk in strategy.risks])
+    if dossier.recommendation and (verdict := dossier.recommendation.assessment):
+        for strategy_name, rationale in verdict.rejected_strategies.items():
+            report.row("Rejected strategy", f"{strategy_name.value.upper()} | {rationale}")
+        report.items("Validation steps", verdict.validation_steps)
     synthesis = comparison.synthesis
     if synthesis is None:
         report.row("Synthesis", "Unavailable in this investigation result.")

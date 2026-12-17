@@ -31,7 +31,12 @@ def _comparison(result: InvestigationResult) -> DossierComparison | None:
         coverage = "both_foundations_completed"
     else:
         coverage = "unreported"
-    return DossierComparison(coverage=coverage, synthesis=result.comparison_synthesis)
+    return DossierComparison(
+        coverage=coverage,
+        synthesis=result.comparison_synthesis,
+        relationships=result.cross_lifecycle,
+        strategies=result.strategy_assessments,
+    )
 
 
 def _recommendation(result: InvestigationResult) -> DossierRecommendation | None:
