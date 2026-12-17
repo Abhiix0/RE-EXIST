@@ -43,11 +43,11 @@ InvestigationResult ──► SQLite Memory (reexist.memory)
 - `src/reexist/models/`: Provisional Pydantic v2 contracts (`InvestigationRequest`, `InvestigationBudget`, `EvidenceRecord`, `EvidenceReference`, `FeasibilityAssessment`, `AlternativeSolution`, `Risk`, `InvestigationError`, `PartialResultInfo`, `InvestigationResult`, and supporting enums).
 - `src/reexist/intelligence/`: Read-only clients for GitHub REST, PyPI JSON, deps.dev v3, OSV v1, and optional GitHub.com GraphQL Discussions. [GitHub interfaces](GITHUB_INTELLIGENCE.md)
 - `src/reexist/afterlife/`: Complete standalone AFTERLIFE investigation engine (`discovery`, `dormancy`, `history`, `demand`, `archaeology`, `dependencies`, `licensing`, `recovery`, `investigation` pipeline, and `AfterlifeToolset`).
-- `src/reexist/memory/`: Versioned local SQLite persistence (`investigations`, `evidence_records`, `provider_cache`, `feedback`).
+- `src/reexist/memory/`: Versioned local SQLite persistence for investigations, evidence, provider cache, profiles and feedback.
 - `src/reexist/agent/`: Shared agent foundation (B11.01–B11.05). Includes provider configuration and factory (`ModelProviderConfig`, `create_model_provider()`), agent runtime with budget enforcement and retry semantics (`AgentRuntime`, `MockModelExecutor`), deterministic-first reasoning abstractions (`ReasoningTask`, `ReasoningResult`, `EpistemicTag`, `UntrustedTextSanitizer`), and foundation orchestration (`AgentOrchestrator` routing `InvestigationMode` to BEFORELIFE/AFTERLIFE). See [agent handoff](agent/SHARED_AGENT_HANDOFF.md).
 - `src/reexist/config/`: Environment settings (`ReexistSettings`) with paid-provider opt-in gating, budget defaults, storage paths, and credential-free redacted summaries (B11.05).
 - `src/reexist/beforelife/`: Complete BEFORELIFE investigation engine (B01–B10): problem discovery, clustering, demand validation, alternatives analysis, feasibility, MVP planning, and `BeforelifePipeline.investigate()`.
-- `src/reexist/cli/`: `reexist` CLI (`afterlife inspect`, `afterlife investigate`, `afterlife discover`, `history list/show/evidence/export/delete`).
+- `src/reexist/cli/`: Unified Argparse and Rich CLI with two foundation workflows, linked research, dossiers, history, profiles, feedback and provider diagnostics.
 - Tooling & CI: `pyproject.toml`, `uv.lock`, Ruff, strict mypy, pytest, and GitHub Actions.
 - B12 adds live SDK binding over `SharedHttpTransport`, optional typed BEFORELIFE
   classification, and deterministic COMPARE synthesis. [B12 handoff](agent/B12_HANDOFF.md)
@@ -65,10 +65,15 @@ the agent, or SQLite. Its typed opportunity dossier carries assessment
 authority and source-linked evidence, with Markdown and JSON exports.
 [Dossier integration handoff](integration/DOSSIER_HANDOFF.md)
 
-The Argparse CLI uses Rich to display standalone AFTERLIFE results, progress,
-provider diagnostics and local history. The shared presentation components can
-render typed results from future command handlers.
-[Terminal presentation](integration/TERMINAL_PRESENTATION.md)
+The Argparse CLI uses Rich for investigation results, progress, provider
+diagnostics and local history. The same CLI presents linked relationships
+and applicability assessments, and regenerates dossiers from saved results.
+[Product CLI](integration/PRODUCT_CLI.md)
+
+`InvestigationRuntime` composes the two foundation factories, shared agent,
+provider cache and persistence. It allocates a single request and response
+budget across linked research. SQLite stores optional detailed snapshots in
+the parent investigation row. [Runtime composition](integration/INVESTIGATION_RUNTIME.md)
 
 The CLI and programmatic callers can use `open_investigation_pipeline()` to compose GitHub, PyPI, OSV and deps.dev for a single investigation. An asynchronous exit stack closes successfully opened clients after completion, failure or cancellation. The callers supplying existing clients directly own the lifecycle and accounting of those clients.
 
@@ -78,5 +83,5 @@ The composed runtime shares a request tracker, deadline and response transfer li
 
 - **Credential hygiene**: Secrets are loaded at runtime from environment variables or local `.env` (gitignored) and must be redacted from logs, errors, and exported dossiers.
 - **No automatic external actions**: RE:EXIST never forks repositories, opens issues, submits PRs, or modifies external codebases.
-- **Bounded execution**: The composed AFTERLIFE path enforces the configured request, duration and candidate limits. It also bounds provider response bytes and static inspection. The shared agent runtime (`AgentRuntime`) enforces token budgets and accounts model requests under component `llm.<provider>` within the shared `RequestBudgetTracker`; per-foundation budget splitting is handled by `AgentOrchestrator`.
+- **Bounded execution**: The parent investigation shares request, deadline and response-byte bounds with child research. Static inspection enforces file limits. Model requests count against the same request budget and use the existing token accounting. The public web search adapter accounts opaque provider calls as invocations.
 
