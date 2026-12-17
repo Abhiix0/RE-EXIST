@@ -25,3 +25,42 @@ def test_dossier_contract_accepts_each_mode_with_absent_assessments(mode) -> Non
     assert OpportunityDossier.model_validate_json(dossier.model_dump_json()) == dossier
     with pytest.raises(ValidationError, match="schema_version"):
         OpportunityDossier.model_validate({**data, "schema_version": 2})
+
+
+def test_common_assembly_preserves_assessment_authority_without_rescoring() -> None:
+    from tests.fixtures import make_completed_result
+
+    from reexist.dossiers import assemble_dossier
+    from reexist.models import OpportunityVerdict, ScoreBreakdown, UnifiedVerdict
+
+    result = make_completed_result(opportunity_score=None)
+    preliminary = assemble_dossier(result, objective="Review recovery feasibility.")
+    assert preliminary.investigation_id == result.investigation_id
+    assert preliminary.objective == "Review recovery feasibility."
+    assert preliminary.recommendation is not None
+    assert preliminary.recommendation.basis == "preliminary"
+    assert preliminary.opportunity_score is None
+    assert preliminary.next_actions
+    assert preliminary.evidence == result.evidence
+    assert preliminary.evidence[0] is not result.evidence[0]
+
+    resolved = result.model_copy(
+        update={
+            "verdict": UnifiedVerdict.INVESTIGATE,
+            "opportunity_score": 56,
+            "score_breakdown": ScoreBreakdown(weighted_total=56),
+            "opportunity_verdict": OpportunityVerdict(
+                verdict=UnifiedVerdict.INVESTIGATE,
+                rationale="Review the gaps in the available evidence.",
+                confidence=result.confidence,
+                key_evidence_refs=[result.evidence[0].to_reference()],
+            ),
+        }
+    )
+    dossier = assemble_dossier(resolved)
+    assert dossier.recommendation is not None
+    assert dossier.recommendation.basis == "shared_agent"
+    assert dossier.recommendation.strategy is UnifiedVerdict.INVESTIGATE
+    assert dossier.opportunity_score == 56
+    assert dossier.score_breakdown == resolved.score_breakdown
+    assert assemble_dossier(resolved) == dossier
