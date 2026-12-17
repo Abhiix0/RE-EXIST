@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from reexist.evidence.references import EvidenceIndex
 from reexist.models import (
     EvidenceReference,
+    FeasibilityStatus,
     InvestigationMode,
     InvestigationResult,
     InvestigationStatus,
@@ -15,6 +16,9 @@ from reexist.models.investigation import StrategyApplicability, StrategyAssessme
 
 _CREATION = frozenset({UnifiedVerdict.BUILD, UnifiedVerdict.REIMAGINE, UnifiedVerdict.PROTOTYPE})
 _RECOVERY = frozenset({UnifiedVerdict.REVIVE, UnifiedVerdict.MODERNIZE, UnifiedVerdict.PRESERVE})
+_REQUIRES_PERMISSION = frozenset(
+    {UnifiedVerdict.REVIVE, UnifiedVerdict.MODERNIZE, UnifiedVerdict.EXTEND}
+)
 
 
 def _resolved(
@@ -110,8 +114,46 @@ def _assess_strategy(
         )
         if supports:
             rationale = "Validated demand supports a new design for the existing workflow."
+    blockers: list[str] = []
+    unknowns = list(dict.fromkeys(source.unknowns)) if applicable else []
+    coupled = strategy in _CREATION or strategy in _RECOVERY or strategy is UnifiedVerdict.EXTEND
+    if coupled and applicable and strategy is not UnifiedVerdict.PRESERVE and feasibility:
+        blockers.extend(feasibility.blockers)
+        if feasibility.status is FeasibilityStatus.INFEASIBLE:
+            blockers.append("Technical feasibility assessment is infeasible.")
+        if feasibility.is_license_compatible is False:
+            blockers.append("The proposed reuse or implementation has a licensing restriction.")
+    if coupled and applicable and strategy is not UnifiedVerdict.PRESERVE:
+        blockers.extend(risk.title for risk in source.risks if risk.is_blocker)
+    if (
+        applicable
+        and strategy in _REQUIRES_PERMISSION
+        and (feasibility is None or feasibility.is_license_compatible is not True)
+    ):
+        supports = False
+        unknowns.append("Permission to make and distribute the proposed changes is unverified.")
+    if applicable and strategy is UnifiedVerdict.EXTEND:
+        active_names = {item.repository.casefold() for item in discovery.maintained_alternatives}
+        supports &= any(
+            (
+                alt.name.casefold() in active_names
+                or (
+                    alt.url is not None
+                    and alt.url.host == "github.com"
+                    and (alt.url.path or "").strip("/").casefold() in active_names
+                )
+            )
+            and bool(alt.gaps)
+            and bool(_resolved(index, alt.evidence_refs))
+            for alt in beforelife.alternatives
+        )
+    if applicable and sufficient and coupled and strategy is not UnifiedVerdict.PRESERVE:
+        supports = False
+        unknowns.append("Existing solutions already cover the evaluated workflow.")
     applicability = (
-        StrategyApplicability.ELIGIBLE
+        StrategyApplicability.BLOCKED
+        if blockers
+        else StrategyApplicability.ELIGIBLE
         if applicable and supports and complete
         else StrategyApplicability.INSUFFICIENT
         if applicable
@@ -119,7 +161,8 @@ def _assess_strategy(
     )
     if not applicable:
         rationale = "No relevant foundation finding makes this strategy applicable."
-    coupled = strategy in _CREATION or strategy in _RECOVERY or strategy is UnifiedVerdict.EXTEND
+    if blockers:
+        rationale = "A documented blocker prevents this strategy from proceeding."
     return StrategyAssessment(
         strategy=strategy,
         foundation=(
@@ -141,10 +184,11 @@ def _assess_strategy(
         differentiation=competitors.defensible_gaps if competitors and applicable else [],
         alternatives=source.alternatives if applicable else [],
         risks=source.risks if coupled and applicable else [],
+        blockers=list(dict.fromkeys(blockers)),
         estimated_effort=feasibility.estimated_effort
         if feasibility and coupled and applicable
         else None,
         confidence=source.confidence_assessment if applicable else None,
         score=source.score_breakdown if supports and coupled and applicable else None,
-        unknowns=list(dict.fromkeys(source.unknowns)) if applicable else [],
+        unknowns=unknowns,
     )
