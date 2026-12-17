@@ -1,0 +1,70 @@
+# Final MVP progress
+
+Branch `feat/final-mvp-integration` starts at `6be83c8` (recorded `origin/main`).
+Base verification on Windows and CPython 3.12.13 passed locked sync, Ruff lint
+and format, strict mypy, pytest with 572 passed and 3 optional live skips,
+and wheel and source distribution builds. The suite reported one optional
+urllib3 SOCKS dependency warning. Checks used the temporary uv cache and a
+workspace-local pytest base directory. F00.02 required zero source fixes.
+
+Phases proceed in order. Each phase depends on the preceding acceptance checks.
+The next implementation checkpoint is J00.01. Commit subjects and hashes in Git
+identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
+
+| Checkpoint | Status | Scope | Verification and commit |
+| --- | --- | --- | --- |
+| F00.01 | Completed | Repository audit | a601b10 · repository and contract audit |
+| F00.02 | Completed | Baseline verification | 6be83c8 · 572 passed, 3 skips, build passed |
+| F00.03 | Completed | Execution ledger | This ledger commit · gates rerun at the F00 boundary |
+| J00.01 | Pending | Relationship contracts | — |
+| J00.02 | Pending | Strategy assessments | — |
+| J00.03 | Pending | Evidence integrity | — |
+| J00.04 | Pending | Execution contracts | — |
+| J00.05 | Pending | Contract verification | — |
+| J01.01 | Pending | Problem-to-repository discovery | — |
+| J01.02 | Pending | Relationship validation | — |
+| J01.03 | Pending | Recovery candidates | — |
+| J01.04 | Pending | Maintained alternatives | — |
+| J01.05 | Pending | Repository-to-problem discovery | — |
+| J01.06 | Pending | Surviving demand | — |
+| J01.07 | Pending | Bounded coordination | — |
+| J01.08 | Pending | Discovery evaluation | — |
+| J02.01 | Pending | Evidence reconciliation | — |
+| J02.02 | Pending | Strategy evaluation | — |
+| J02.03 | Pending | Eligibility | — |
+| J02.04 | Pending | Comparative verdict | — |
+| J02.05 | Pending | Orchestration | — |
+| J02.06 | Pending | Comparative dossiers | — |
+| J02.07 | Pending | Strategy evaluation fixtures | — |
+| J03.01 | Pending | Runtime composition | — |
+| J03.02 | Pending | Parent budgets | — |
+| J03.03 | Pending | Cancellation and partial results | — |
+| J03.04 | Pending | Detailed persistence | — |
+| J03.05 | Pending | History and regeneration | — |
+| J03.06 | Pending | Runtime evaluation | — |
+| A18.01 | Pending | Command architecture | — |
+| A18.02 | Pending | BEFORELIFE | — |
+| A18.03 | Pending | Shared agent | — |
+| A18.04 | Pending | EXPLORE and COMPARE | — |
+| A18.05 | Pending | Dossiers | — |
+| A18.06 | Pending | Preferences | — |
+| A18.07 | Pending | Feedback | — |
+| A18.08 | Pending | Diagnostics | — |
+| A18.09 | Pending | Terminal and JSON | — |
+| A18.10 | Pending | CLI documentation | — |
+| B17.01 | Pending | Dataset | — |
+| B17.02 | Pending | Scoring calibration | — |
+| B17.03 | Pending | Confidence calibration | — |
+| B17.04 | Pending | Verdict evaluation | — |
+| B17.05 | Pending | Groq | — |
+| B17.06 | Pending | Ollama | — |
+| B17.07 | Pending | Security | — |
+| B17.08 | Pending | Lifecycle tests | — |
+| B17.09 | Pending | Live evaluation | — |
+| B17.10 | Pending | Intelligence report | — |
+| A19.01 | Pending | PRD reconciliation | — |
+| A19.02 | Pending | Distributions | — |
+| A19.03 | Pending | Platforms | — |
+| A19.04 | Pending | Release security | — |
+| A19.05 | Pending | Documentation | — |
+| A19.06 | Pending | Release readiness | — |
