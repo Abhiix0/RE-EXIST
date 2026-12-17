@@ -1,0 +1,128 @@
+"""Shared inputs, runtime configuration, and output for product commands."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from typing import Any
+
+from reexist.cli.presentation import make_console, status_text, text
+from reexist.intelligence.github import GitHubConfig
+from reexist.memory import SQLiteDatabase
+from reexist.models import (
+    InvestigationBudget,
+    InvestigationMode,
+    InvestigationRequest,
+    InvestigationResult,
+    InvestigationStatus,
+)
+from reexist.runtime import InvestigationRuntime
+
+
+def register_research_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--max-requests", type=int, default=50, help="Outbound request limit.")
+    parser.add_argument("--max-duration", type=int, default=180, help="Deadline in seconds.")
+    parser.add_argument("--max-candidates", type=int, default=5, help="Maximum candidate findings.")
+    parser.add_argument("--language", action="append", default=[], help="Filter by language.")
+    parser.add_argument("--no-web-search", action="store_true", help="Disable optional web search.")
+    parser.add_argument("--no-save", action="store_true", help="Keep this investigation in memory.")
+    parser.add_argument("--no-cache", action="store_true", help="Bypass the research cache.")
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="json_output",
+        default=argparse.SUPPRESS,
+        help="Emit machine-readable JSON output.",
+    )
+
+
+def research_request(
+    namespace: argparse.Namespace,
+    mode: InvestigationMode,
+    objective: str,
+    *,
+    repository: str | None = None,
+) -> InvestigationRequest:
+    return InvestigationRequest(
+        mode=mode,
+        objective=objective,
+        target_repository=repository,
+        languages=namespace.language,
+        budget=InvestigationBudget(
+            max_requests=namespace.max_requests,
+            max_duration_seconds=namespace.max_duration,
+            max_candidates=namespace.max_candidates,
+        ),
+    )
+
+
+def make_runtime(
+    args: argparse.Namespace, github: GitHubConfig | None, database: SQLiteDatabase | None
+) -> InvestigationRuntime:
+    return InvestigationRuntime(
+        database=database,
+        github=github,
+        web_search=not args.no_web_search,
+        use_cache=not args.no_cache,
+    )
+
+
+def print_json(payload: Any) -> None:
+    print(json.dumps(payload, indent=2, allow_nan=False))
+
+
+def show_result(result: InvestigationResult, *, json_output: bool) -> None:
+    if json_output:
+        print_json(result.model_dump(mode="json"))
+        return
+    console = make_console()
+    console.print(text(result.mode.value.upper(), style="brand"), status_text(result.status.value))
+    console.print(text(result.summary))
+    console.print(text(f"Investigation {result.investigation_id}", style="muted"))
+    if (assessment := result.beforelife_assessment) is not None:
+        console.print(text(assessment.primary_cluster.canonical_title, style="beforelife"))
+        console.print(text(assessment.primary_cluster.summary))
+        console.print(text(assessment.demand.demand_rationale))
+        for alternative in assessment.competitors.solutions_evaluated:
+            console.print(text(f"Existing solution · {alternative.name}"))
+        for item in assessment.competitors.defensible_gaps:
+            console.print(text(f"Gap · {item}"))
+        for item in assessment.competitors.adversarial_counter_arguments:
+            console.print(text(f"Counterargument · {item}"))
+        if assessment.feasibility:
+            console.print(text(assessment.feasibility.technical_summary))
+        if assessment.mvp_plan:
+            console.print(text(f"MVP · {assessment.mvp_plan.problem_statement}"))
+    if result.opportunity_verdict:
+        console.print(text(result.opportunity_verdict.rationale))
+    for item in result.unknowns:
+        console.print(text(item, style="muted"))
+
+
+def register_beforelife[P: argparse.ArgumentParser](
+    subparsers: argparse._SubParsersAction[P],
+) -> None:
+    group = subparsers.add_parser("beforelife", help="Discover and assess software problems.")
+    commands = group.add_subparsers(dest="beforelife_command", required=True)
+    for name, description in (
+        ("discover", "Discover and validate developer problems in a domain."),
+        ("inspect", "Investigate a specific developer problem."),
+    ):
+        command = commands.add_parser(name, help=description)
+        command.add_argument("objective", help="A domain or proposed problem.")
+        register_research_options(command)
+
+
+async def run_research(
+    args: argparse.Namespace,
+    github: GitHubConfig | None,
+    request: InvestigationRequest,
+    *,
+    database: SQLiteDatabase | None,
+) -> int:
+    runtime = make_runtime(args, github, database)
+    result = await runtime.investigate(request, persist=not args.no_save)
+    show_result(result, json_output=args.json_output)
+    if result.status is InvestigationStatus.CANCELLED:
+        return 130
+    return 1 if result.status is InvestigationStatus.FAILED else 0

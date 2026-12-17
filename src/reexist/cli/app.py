@@ -9,6 +9,7 @@ import os
 import sqlite3
 import sys
 from collections.abc import Callable, Sequence
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Never
 
@@ -18,8 +19,10 @@ from reexist import __version__
 from reexist.afterlife.discovery import DiscoveryIntent, RepositoryDiscoveryService
 from reexist.afterlife.investigation import AfterlifePipeline
 from reexist.cli.presentation import make_console, terminal_text, text
+from reexist.cli.product import register_beforelife, research_request, run_research
 from reexist.intelligence.github import GitHubClient, GitHubConfig
 from reexist.memory import SQLiteDatabase
+from reexist.models import InvestigationMode, InvestigationRequest
 
 PipelineFactory = Callable[[GitHubClient], AfterlifePipeline]
 DiscoveryFactory = Callable[[GitHubClient], RepositoryDiscoveryService]
@@ -78,6 +81,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     subparsers = parser.add_subparsers(dest="command", title="Commands", metavar="COMMAND")
+    register_beforelife(subparsers)
 
     # afterlife group
     afterlife_parser = subparsers.add_parser(
@@ -206,6 +210,9 @@ def run_cli(
         return 0
 
     try:
+        if args.command == "beforelife":
+            request = research_request(args, InvestigationMode.BEFORELIFE, args.objective)
+            return _handle_research(args, github=github_config, request=request)
         if args.command == "afterlife":
             return asyncio.run(
                 _handle_afterlife(
@@ -245,6 +252,21 @@ def run_cli(
 
     parser.print_help()
     return 0
+
+
+def _handle_research(
+    args: argparse.Namespace,
+    *,
+    github: GitHubConfig | None,
+    request: InvestigationRequest,
+) -> int:
+    with ExitStack() as resources:
+        db = None
+        if not args.no_save:
+            db = SQLiteDatabase(args.db_path)
+            resources.callback(db.close)
+            db.initialize()
+        return asyncio.run(run_research(args, github, request, database=db))
 
 
 async def _handle_afterlife(
