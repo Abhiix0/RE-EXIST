@@ -9,11 +9,11 @@ import os
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from unicodedata import category
 
 from reexist import __version__
 from reexist.afterlife.discovery import DiscoveryIntent, RepositoryDiscoveryService
 from reexist.afterlife.investigation import AfterlifePipeline
+from reexist.cli.presentation import terminal_text
 from reexist.intelligence.github import GitHubClient, GitHubConfig
 from reexist.memory import SQLiteDatabase
 
@@ -140,14 +140,6 @@ def build_parser() -> argparse.ArgumentParser:
     del_p.add_argument("investigation_id", help="Investigation ID.")
 
     return parser
-
-
-def terminal_text(text: str) -> str:
-    """Escape control and formatting characters for human-readable terminal output."""
-    return "".join(
-        f"\\u{ord(char):04x}" if category(char) in {"Cc", "Cf", "Zl", "Zp"} else char
-        for char in text
-    )
 
 
 def _print_error(message: str, *, json_output: bool) -> None:

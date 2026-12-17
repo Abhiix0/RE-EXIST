@@ -21,7 +21,8 @@ from reexist.afterlife.investigation import (
     AfterlifeProgressEvent,
     open_investigation_pipeline,
 )
-from reexist.cli.app import DiscoveryFactory, PipelineFactory, terminal_text
+from reexist.cli.app import DiscoveryFactory, PipelineFactory
+from reexist.cli.presentation import terminal_text
 from reexist.intelligence.depsdev import DepsDevConfig
 from reexist.intelligence.github import GitHubConfig
 from reexist.intelligence.osv import OSVConfig
