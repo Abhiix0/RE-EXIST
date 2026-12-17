@@ -1,6 +1,7 @@
 """Optional read-only GitHub Discussions operations."""
 
 import asyncio
+from collections.abc import Callable
 from datetime import UTC, datetime
 from enum import Enum
 from types import TracebackType
@@ -87,6 +88,7 @@ class GitHubDiscussionsClient:
         enabled: bool = True,
         budget_tracker: RequestBudgetTracker | None = None,
         http_transport: httpx.AsyncBaseTransport | None = None,
+        accept_response_bytes: Callable[[int], bool] | None = None,
     ) -> None:
         self._config = config or GitHubConfig()
         self._enabled = enabled
@@ -98,6 +100,7 @@ class GitHubDiscussionsClient:
                 user_agent=self._config.user_agent,
             ),
             budget_tracker=self._budget_tracker,
+            accept_response_bytes=accept_response_bytes,
             http_transport=http_transport,
             component="github.discussions",
         )

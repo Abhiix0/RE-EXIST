@@ -55,6 +55,7 @@ class SharedHttpTransport:
         client: httpx.AsyncClient | None = None,
         http_transport: httpx.AsyncBaseTransport | None = None,
         budget_tracker: RequestBudgetTracker | None = None,
+        accept_response_bytes: Callable[[int], bool] | None = None,
         component: str = "http",
         sleep_fn: SleepFn = asyncio.sleep,
         clock_fn: ClockFn = time.time,
@@ -63,6 +64,7 @@ class SharedHttpTransport:
         self.config = config or HttpTransportConfig()
         self._http_transport = http_transport
         self._budget_tracker = budget_tracker
+        self._accept_response_bytes = accept_response_bytes
         self._component = component
         self._sleep_fn = sleep_fn
         self._clock_fn = clock_fn
@@ -165,6 +167,11 @@ class SharedHttpTransport:
             total_bytes = 0
             async for chunk in streamed.aiter_bytes():
                 total_bytes += len(chunk)
+                if self._accept_response_bytes and not self._accept_response_bytes(len(chunk)):
+                    raise HttpResponseTooLargeError(
+                        "Investigation response byte budget exhausted.",
+                        status_code=streamed.status_code,
+                    )
                 if total_bytes > self.config.max_response_bytes:
                     raise HttpResponseTooLargeError(
                         f"Response body exceeded limit ({self.config.max_response_bytes} bytes).",

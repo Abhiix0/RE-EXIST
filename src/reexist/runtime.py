@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 import httpx
 
+from reexist.afterlife.investigation.budget import ResponseByteBudget
 from reexist.afterlife.investigation.models import AfterlifeInvestigationOutput
-from reexist.afterlife.investigation.runtime import open_investigation_pipeline
+from reexist.afterlife.investigation.runtime import (
+    InvestigationTransport,
+    open_investigation_pipeline,
+)
 from reexist.afterlife.investigation.workflow import AfterlifePipeline
 from reexist.agent.config import ModelProviderConfig
 from reexist.agent.cross_lifecycle_research import CrossLifecycleRepositoryResearch
@@ -20,6 +25,7 @@ from reexist.intelligence.osv import OSVConfig
 from reexist.intelligence.pypi import PyPIConfig
 from reexist.memory import InvestigationRepository, ProviderCache, SQLiteDatabase
 from reexist.models import InvestigationRequest, InvestigationResult
+from reexist.tools.budget import RequestBudgetTracker
 
 TransportFactory = Callable[[str], httpx.AsyncBaseTransport | None]
 
@@ -59,6 +65,13 @@ class InvestigationRuntime:
         persist: bool = True,
         on_afterlife_details: Callable[[AfterlifeInvestigationOutput], None] | None = None,
     ) -> InvestigationResult:
+        parent = RequestBudgetTracker.from_investigation_budget(request.budget)
+        response_budget = ResponseByteBudget(16_000_000)
+        deadline = asyncio.get_running_loop().time() + request.budget.max_duration_seconds
+
+        def allocation(child: InvestigationRequest) -> RequestBudgetTracker:
+            return RequestBudgetTracker(max_requests=child.budget.max_requests, parent=parent)
+
         @asynccontextmanager
         async def beforelife(child: InvestigationRequest) -> AsyncIterator[BeforelifePipeline]:
             async with open_beforelife_pipeline(
@@ -66,6 +79,9 @@ class InvestigationRuntime:
                 github_config=self._github_for(child),
                 enable_web_search=self.web_search,
                 model_provider=self.model,
+                request_tracker=allocation(child),
+                response_budget=response_budget,
+                investigation_deadline=deadline,
                 http_transport=self.transport_factory("beforelife")
                 if self.transport_factory
                 else None,
@@ -82,6 +98,9 @@ class InvestigationRuntime:
                 depsdev=None if "depsdev" in self.disabled_providers else DepsDevConfig(),
                 cache=self.cache,
                 transport_factory=self.transport_factory,
+                request_tracker=allocation(child),
+                shared_response_budget=response_budget,
+                investigation_deadline=deadline,
             ) as pipeline:
                 yield pipeline
 
@@ -92,7 +111,16 @@ class InvestigationRuntime:
             transport = (
                 self.transport_factory("relationship_github") if self.transport_factory else None
             )
-            async with GitHubClient(self._github_for(child), http_transport=transport) as github:
+            config = self._github_for(child)
+            counted = InvestigationTransport(
+                transport or httpx.AsyncHTTPTransport(),
+                allocation(child),
+                "github",
+                deadline,
+                max_response_bytes=config.max_response_bytes,
+                response_budget=response_budget,
+            )
+            async with GitHubClient(config, http_transport=counted) as github:
                 yield CrossLifecycleRepositoryResearch(github)
 
         result = await self.orchestrator.investigate(
