@@ -104,3 +104,30 @@ def test_compare_reads_original_objective_and_preserves_json(tmp_path, monkeypat
         == 0
     )
     assert json.loads(capsys.readouterr().out)["mode"] == "compare"
+
+
+def test_dossier_exports_saved_record_as_json_and_markdown(tmp_path, capsys) -> None:
+    from reexist.memory import InvestigationRepository, SQLiteDatabase
+    from reexist.models import InvestigationRequest
+
+    path = tmp_path / "dossier.sqlite3"
+    database = SQLiteDatabase(path)
+    database.initialize()
+    original = InvestigationRequest(mode="beforelife", objective="Verify tool parity")
+    result = InvestigationResult.model_validate(
+        {
+            "request_id": original.request_id,
+            "mode": original.mode,
+            "status": "partial",
+            "summary": "There is limited evidence.",
+            "partial_info": {"is_partial": True},
+        }
+    )
+    InvestigationRepository(database).save_result(original, result)
+    database.close()
+    command = ["--db-path", str(path), "dossier", "export", result.investigation_id]
+    assert run_cli([*command, "--format", "json"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["objective"] == original.objective
+    assert run_cli([*command, "--format", "markdown"]) == 0
+    assert "There is limited evidence." in capsys.readouterr().out

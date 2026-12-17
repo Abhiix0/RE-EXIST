@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from reexist import __version__
 from reexist.afterlife.discovery import DiscoveryIntent, RepositoryDiscoveryService
 from reexist.afterlife.investigation import AfterlifePipeline
+from reexist.cli.dossier_commands import register_dossier, run_dossier
 from reexist.cli.presentation import make_console, terminal_text, text
 from reexist.cli.product import (
     register_beforelife,
@@ -89,6 +90,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", title="Commands", metavar="COMMAND")
     register_beforelife(subparsers)
     register_comparison(subparsers)
+    register_dossier(subparsers)
 
     # afterlife group
     afterlife_parser = subparsers.add_parser(
@@ -221,6 +223,8 @@ def run_cli(
         return 0
 
     try:
+        if args.command == "dossier":
+            return run_dossier(args)
         if args.command == "compare":
             return _handle_compare(args, github=github_config)
         if args.command == "explore":
