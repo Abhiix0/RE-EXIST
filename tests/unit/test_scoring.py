@@ -426,3 +426,32 @@ def test_unsupported_critical_claim_caps_confidence(missing: bool) -> None:
     assert confidence.level is ConfidenceLevel.INSUFFICIENT
     assert confidence.independent_evidence_count == 5
     assert any("lack source-backed evidence" in item for item in confidence.missing_information)
+
+
+def test_weight_sensitivity_preserves_strong_creation_over_solved_problem() -> None:
+    scorer = OpportunityScorer()
+    records = [_evidence(index) for index in range(1, 6)]
+    strong = _result(evidence=records, beforelife_assessment=_assessment(records))
+    solved = _result(evidence=records, beforelife_assessment=_assessment(records, sufficient=True))
+    scores = [scorer.score_opportunity(result) for result in (strong, solved)]
+
+    def adjusted_total(score: ScoreBreakdown, demand_shift: float) -> float:
+        weights = dict(score.weights)
+        weights[ScoreDimension.DEMAND_EVIDENCE] += demand_shift
+        weights[ScoreDimension.UNMET_NEED] -= demand_shift
+        measurements = {
+            ScoreDimension.DEMAND_EVIDENCE: score.demand_evidence_score,
+            ScoreDimension.UNMET_NEED: score.unmet_need_score,
+            ScoreDimension.TECHNICAL_FEASIBILITY: score.technical_feasibility_score,
+            ScoreDimension.COMPETITIVE_DIFFERENTIATION: score.competitive_differentiation_score,
+            ScoreDimension.EFFORT_FEASIBILITY: score.effort_feasibility_score,
+            ScoreDimension.LONG_TERM_USEFULNESS: score.long_term_usefulness_score,
+        }
+        return sum(
+            weights[dimension] * (50 if value is None else value)
+            for dimension, value in measurements.items()
+        )
+
+    for shift in (-0.05, 0.0, 0.05):
+        assert adjusted_total(scores[0], shift) > adjusted_total(scores[1], shift)
+    assert scorer.score_opportunity(_result()).weighted_total is None

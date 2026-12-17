@@ -53,7 +53,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | A18.09 | Completed | Terminal and JSON | Run the installed entry point, help and config JSON with NO_COLOR and redirected output · test(cli): verify complete unified terminal workflows |
 | A18.10 | Completed | CLI documentation | Document the supported command surface, review paths, configuration and phase verification · docs(cli): document complete RE:EXIST product workflows |
 | B17.01 | Completed | Dataset | Dated, synthetic source identities and labeled strategy outcomes · test(evaluation): establish unified opportunity evaluation dataset |
-| B17.02 | Pending | Scoring calibration | — |
+| B17.02 | Completed | Scoring calibration | Compare known-positive and adequately solved cases across three perturbations of the provisional weights · test(scoring): evaluate and calibrate opportunity scoring |
 | B17.03 | Pending | Confidence calibration | — |
 | B17.04 | Pending | Verdict evaluation | — |
 | B17.05 | Pending | Groq | — |
