@@ -119,6 +119,33 @@ def show_result(result: InvestigationResult, *, json_output: bool) -> None:
     if result.opportunity_verdict:
         console.print(text(f"Shared agent · {result.opportunity_verdict.verdict.value.upper()}"))
         console.print(text(result.opportunity_verdict.rationale))
+    if discovery := result.cross_lifecycle:
+        for relationship in discovery.relationships:
+            console.print(
+                text(relationship.implementation.repository),
+                text(relationship.status.value, style="brand"),
+                text(relationship.problem_description),
+            )
+        for implementation in discovery.maintained_alternatives:
+            console.print(text(f"Maintained alternative · {implementation.repository}"))
+    for strategy in result.strategy_assessments:
+        console.print(
+            text(strategy.strategy.value.upper(), style="brand"),
+            text(strategy.applicability.value.replace("_", " ")),
+            text(strategy.rationale),
+        )
+        if strategy.feasibility:
+            console.print(text(strategy.feasibility.technical_summary))
+        if strategy.estimated_effort:
+            console.print(text(f"Effort · {strategy.estimated_effort}", style="muted"))
+        for blocker in strategy.blockers:
+            console.print(text(blocker, style="error"))
+        for risk in strategy.risks:
+            console.print(text(f"Risk · {risk.title}", style="muted"))
+    if result.opportunity_verdict:
+        console.print(text(f"Confidence · {result.confidence.value}", style="muted"))
+        for source in result.opportunity_verdict.key_evidence_refs:
+            console.print(text(source.evidence_id, style="muted"), text(source.source_url))
     for item in result.unknowns:
         console.print(text(item, style="muted"))
 
@@ -135,6 +162,24 @@ def register_beforelife[P: argparse.ArgumentParser](
         command = commands.add_parser(name, help=description)
         command.add_argument("objective", help="A domain or proposed problem.")
         register_research_options(command)
+
+
+def register_comparison[P: argparse.ArgumentParser](
+    subparsers: argparse._SubParsersAction[P],
+) -> None:
+    explore = subparsers.add_parser(
+        "explore", help="Research related creation and recovery opportunities."
+    )
+    explore.add_argument("objective", help="Domain, workflow, or software problem.")
+    explore.add_argument(
+        "--repository", help="Optional owner/repo seed for repository-led research."
+    )
+    register_research_options(explore)
+    compare = subparsers.add_parser(
+        "compare", help="Reinvestigate the opportunity from a saved record."
+    )
+    compare.add_argument("investigation_id", help="Saved investigation ID.")
+    register_research_options(compare)
 
 
 async def run_research(

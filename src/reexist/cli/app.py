@@ -19,9 +19,15 @@ from reexist import __version__
 from reexist.afterlife.discovery import DiscoveryIntent, RepositoryDiscoveryService
 from reexist.afterlife.investigation import AfterlifePipeline
 from reexist.cli.presentation import make_console, terminal_text, text
-from reexist.cli.product import register_beforelife, research_request, run_research
+from reexist.cli.product import (
+    register_beforelife,
+    register_comparison,
+    research_request,
+    run_research,
+)
 from reexist.intelligence.github import GitHubClient, GitHubConfig
-from reexist.memory import SQLiteDatabase
+from reexist.intelligence.github.models import parse_repo_slug
+from reexist.memory import InvestigationRepository, SQLiteDatabase
 from reexist.models import InvestigationMode, InvestigationRequest
 
 PipelineFactory = Callable[[GitHubClient], AfterlifePipeline]
@@ -82,6 +88,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers = parser.add_subparsers(dest="command", title="Commands", metavar="COMMAND")
     register_beforelife(subparsers)
+    register_comparison(subparsers)
 
     # afterlife group
     afterlife_parser = subparsers.add_parser(
@@ -214,13 +221,19 @@ def run_cli(
         return 0
 
     try:
+        if args.command == "compare":
+            return _handle_compare(args, github=github_config)
+        if args.command == "explore":
+            repository = "/".join(parse_repo_slug(args.repository)) if args.repository else None
+            request = research_request(
+                args, InvestigationMode.EXPLORE, args.objective, repository=repository
+            )
+            return _handle_research(args, github=github_config, request=request)
         if args.command == "beforelife":
             request = research_request(args, InvestigationMode.BEFORELIFE, args.objective)
             return _handle_research(args, github=github_config, request=request)
         if args.command == "afterlife":
             if getattr(args, "agent", False):
-                from reexist.intelligence.github.models import parse_repo_slug
-
                 owner, repository = parse_repo_slug(args.repository)
                 slug = f"{owner}/{repository}"
                 request = research_request(
@@ -268,6 +281,25 @@ def run_cli(
 
     parser.print_help()
     return 0
+
+
+def _handle_compare(args: argparse.Namespace, *, github: GitHubConfig | None) -> int:
+    with ExitStack() as resources:
+        db = SQLiteDatabase(args.db_path)
+        resources.callback(db.close)
+        db.initialize()
+        saved = InvestigationRepository(db).get_saved(args.investigation_id)
+        if saved is None:
+            _print_error("Investigation not found. See history list.", json_output=args.json_output)
+            return 1
+        original, _, _ = saved
+        request = research_request(
+            args,
+            InvestigationMode.COMPARE,
+            original.objective,
+            repository=original.target_repository,
+        )
+        return asyncio.run(run_research(args, github, request, database=db))
 
 
 def _handle_research(

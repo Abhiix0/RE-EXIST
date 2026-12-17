@@ -66,3 +66,41 @@ def test_afterlife_agent_uses_shared_path_without_inference(monkeypatch, capsys)
     monkeypatch.setattr("reexist.cli.product.make_runtime", lambda *args: Runtime())
     assert run_cli(["afterlife", "inspect", "org/tool", "--agent", "--no-save", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["mode"] == "afterlife"
+
+
+def test_compare_reads_original_objective_and_preserves_json(tmp_path, monkeypatch, capsys) -> None:
+    from reexist.memory import InvestigationRepository, SQLiteDatabase
+    from reexist.models import InvestigationRequest
+
+    path = tmp_path / "local.sqlite3"
+    database = SQLiteDatabase(path)
+    database.initialize()
+    original = InvestigationRequest(
+        mode="afterlife", objective="Verify tool parity", target_repository="org/tool"
+    )
+    result = InvestigationResult.model_validate(
+        {
+            "request_id": original.request_id,
+            "mode": original.mode,
+            "status": "partial",
+            "summary": "An original investigation.",
+            "partial_info": {"is_partial": True},
+        }
+    )
+    InvestigationRepository(database).save_result(original, result)
+    database.close()
+
+    class Runtime:
+        async def investigate(self, request, *, persist):
+            assert not persist
+            assert request.mode is InvestigationMode.COMPARE
+            assert request.objective == original.objective
+            assert request.target_repository == original.target_repository
+            return result.model_copy(update={"mode": request.mode})
+
+    monkeypatch.setattr("reexist.cli.product.make_runtime", lambda *args: Runtime())
+    assert (
+        run_cli(["--db-path", str(path), "compare", result.investigation_id, "--no-save", "--json"])
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["mode"] == "compare"

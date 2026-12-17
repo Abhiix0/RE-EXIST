@@ -45,7 +45,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | A18.01 | Completed | Command architecture | Route standalone recovery through the same production provider composition · feat(cli): establish unified product command architecture |
 | A18.02 | Completed | BEFORELIFE | Expose bounded problem discovery and inspection with Rich and validated JSON · feat(cli): expose BEFORELIFE investigation workflows |
 | A18.03 | Completed | Shared agent | Expose opt-in recovery assessment and explicit model configuration · feat(cli): integrate shared reasoning agent workflows |
-| A18.04 | Pending | EXPLORE and COMPARE | — |
+| A18.04 | Completed | EXPLORE and COMPARE | Give the linked runtime both objective and saved-investigation entry points · feat(cli): expose cross-lifecycle exploration and comparison |
 | A18.05 | Pending | Dossiers | — |
 | A18.06 | Pending | Preferences | — |
 | A18.07 | Pending | Feedback | — |
