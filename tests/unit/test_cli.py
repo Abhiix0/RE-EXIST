@@ -29,6 +29,27 @@ def test_cli_help_and_version_work_without_credentials(
     assert __version__ in capsys.readouterr().out
 
 
+def test_cli_help_preserves_alias_and_offers_examples(capsys: pytest.CaptureFixture[str]) -> None:
+    assert run_cli([]) == 0
+    assert "reexist afterlife inspect pallets/click" in capsys.readouterr().out
+
+    with pytest.raises(SystemExit) as exc:
+        run_cli(["afterlife", "investigate", "--help"])
+    assert exc.value.code == 0
+    assert "OWNER/REPO" in capsys.readouterr().out
+
+
+def test_cli_invalid_option_names_the_relevant_help(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as exc:
+        run_cli(["afterlife", "discover", "cli", "--intent", "bogus"])
+    assert exc.value.code == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert "reexist afterlife discover --help" in output.err
+
+
 def test_terminal_history_escapes_controls_without_altering_json(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
