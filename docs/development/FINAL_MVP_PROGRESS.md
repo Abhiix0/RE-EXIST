@@ -44,7 +44,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | J03.06 | Completed | Runtime evaluation | Fixture-backed checks of nested limits, cleanup, migration and dossier regeneration · test(core): verify unified investigation runtime integration |
 | A18.01 | Completed | Command architecture | Route standalone recovery through the same production provider composition · feat(cli): establish unified product command architecture |
 | A18.02 | Completed | BEFORELIFE | Expose bounded problem discovery and inspection with Rich and validated JSON · feat(cli): expose BEFORELIFE investigation workflows |
-| A18.03 | Pending | Shared agent | — |
+| A18.03 | Completed | Shared agent | Expose opt-in recovery assessment and explicit model configuration · feat(cli): integrate shared reasoning agent workflows |
 | A18.04 | Pending | EXPLORE and COMPARE | — |
 | A18.05 | Pending | Dossiers | — |
 | A18.06 | Pending | Preferences | — |

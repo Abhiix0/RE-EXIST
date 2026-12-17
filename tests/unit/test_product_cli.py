@@ -45,3 +45,24 @@ def test_beforelife_command_runs_investigation_with_clean_json(
     assert document["mode"] == "beforelife"
     assert document["status"] == "partial"
     assert not captured.err
+
+
+def test_afterlife_agent_uses_shared_path_without_inference(monkeypatch, capsys) -> None:
+    class Runtime:
+        async def investigate(self, request, *, persist):
+            assert request.mode is InvestigationMode.AFTERLIFE
+            assert request.target_repository == "org/tool"
+            assert request.budget.allow_paid_providers is False
+            return InvestigationResult.model_validate(
+                {
+                    "request_id": request.request_id,
+                    "mode": request.mode,
+                    "status": "partial",
+                    "summary": "Repository permissions are uncertain.",
+                    "partial_info": {"is_partial": True},
+                }
+            )
+
+    monkeypatch.setattr("reexist.cli.product.make_runtime", lambda *args: Runtime())
+    assert run_cli(["afterlife", "inspect", "org/tool", "--agent", "--no-save", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["mode"] == "afterlife"

@@ -100,6 +100,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     inv_parser.add_argument("repository", metavar="OWNER/REPO", help="GitHub repository slug.")
     inv_parser.add_argument("--objective", default=None, help="Optional investigation objective.")
+    inv_parser.add_argument(
+        "--agent", action="store_true", help="Apply the shared agent assessment."
+    )
+    inv_parser.set_defaults(max_tokens=100_000, allow_paid=False, inference=False)
     inv_parser.add_argument("--max-requests", type=int, default=40, help="Outbound request budget.")
     inv_parser.add_argument("--max-duration", type=int, default=180, help="Duration budget (sec).")
     inv_parser.add_argument(
@@ -214,6 +218,18 @@ def run_cli(
             request = research_request(args, InvestigationMode.BEFORELIFE, args.objective)
             return _handle_research(args, github=github_config, request=request)
         if args.command == "afterlife":
+            if getattr(args, "agent", False):
+                from reexist.intelligence.github.models import parse_repo_slug
+
+                owner, repository = parse_repo_slug(args.repository)
+                slug = f"{owner}/{repository}"
+                request = research_request(
+                    args,
+                    InvestigationMode.AFTERLIFE,
+                    args.objective or f"Assess recovery of {slug}.",
+                    repository=slug,
+                )
+                return _handle_research(args, github=github_config, request=request)
             return asyncio.run(
                 _handle_afterlife(
                     args,

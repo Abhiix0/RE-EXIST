@@ -6,6 +6,7 @@ import argparse
 import json
 from typing import Any
 
+from reexist.agent.config import ModelProviderConfig, ModelProviderKind
 from reexist.cli.presentation import make_console, status_text, text
 from reexist.intelligence.github import GitHubConfig
 from reexist.memory import SQLiteDatabase
@@ -27,6 +28,7 @@ def register_research_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--no-web-search", action="store_true", help="Disable optional web search.")
     parser.add_argument("--no-save", action="store_true", help="Keep this investigation in memory.")
     parser.add_argument("--no-cache", action="store_true", help="Bypass the research cache.")
+    add_inference_options(parser)
     parser.add_argument(
         "--json",
         action="store_true",
@@ -34,6 +36,16 @@ def register_research_options(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help="Emit machine-readable JSON output.",
     )
+
+
+def add_inference_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--inference", action="store_true", help="Use the explicitly configured model provider."
+    )
+    parser.add_argument(
+        "--allow-paid", action="store_true", help="Permit configured credentialed model calls."
+    )
+    parser.add_argument("--max-tokens", type=int, default=100_000, help="Model token limit.")
 
 
 def research_request(
@@ -47,11 +59,13 @@ def research_request(
         mode=mode,
         objective=objective,
         target_repository=repository,
-        languages=namespace.language,
+        languages=getattr(namespace, "language", []),
         budget=InvestigationBudget(
             max_requests=namespace.max_requests,
             max_duration_seconds=namespace.max_duration,
-            max_candidates=namespace.max_candidates,
+            max_candidates=getattr(namespace, "max_candidates", 1),
+            max_tokens=namespace.max_tokens,
+            allow_paid_providers=namespace.allow_paid,
         ),
     )
 
@@ -59,10 +73,19 @@ def research_request(
 def make_runtime(
     args: argparse.Namespace, github: GitHubConfig | None, database: SQLiteDatabase | None
 ) -> InvestigationRuntime:
+    model = ModelProviderConfig.from_env() if args.inference else None
+    if model is not None and model.provider is ModelProviderKind.TEST:
+        raise ValueError("Select a model provider before enabling inference.")
+    if model is not None and not model.is_local_only and not args.allow_paid:
+        raise ValueError("Remote inference requires explicit opt-in.")
+    if model is not None and model.requires_api_key and model.api_key is None:
+        raise ValueError("The configured provider requires a credential.")
     return InvestigationRuntime(
         database=database,
         github=github,
-        web_search=not args.no_web_search,
+        web_search=not getattr(args, "no_web_search", False),
+        model=model,
+        disabled_providers=frozenset(getattr(args, "disable_provider", ())),
         use_cache=not args.no_cache,
     )
 
@@ -94,6 +117,7 @@ def show_result(result: InvestigationResult, *, json_output: bool) -> None:
         if assessment.mvp_plan:
             console.print(text(f"MVP · {assessment.mvp_plan.problem_statement}"))
     if result.opportunity_verdict:
+        console.print(text(f"Shared agent · {result.opportunity_verdict.verdict.value.upper()}"))
         console.print(text(result.opportunity_verdict.rationale))
     for item in result.unknowns:
         console.print(text(item, style="muted"))
