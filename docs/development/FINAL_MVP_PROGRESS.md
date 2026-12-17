@@ -24,7 +24,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | J01.01 | Completed | Problem-to-repository discovery | Search actual validated cluster with repository discovery and preserve diagnostics · feat(intelligence): match validated problems to repository implementations |
 | J01.02 | Completed | Relationship validation | Separate metadata overlap from positive workflow capability in attributable repository documentation · feat(intelligence): validate problem-to-repository relationships |
 | J01.03 | Completed | Recovery candidates | Route confirmed dormant candidates to AFTERLIFE with the supplied allocation and retain partial findings · feat(intelligence): evaluate cross-lifecycle recovery candidates |
-| J01.04 | Pending | Maintained alternatives | — |
+| J01.04 | Completed | Maintained alternatives | Separate historical successor leads from active and documented workflow matches · feat(intelligence): identify maintained cross-lifecycle alternatives |
 | J01.05 | Pending | Repository-to-problem discovery | — |
 | J01.06 | Pending | Surviving demand | — |
 | J01.07 | Pending | Bounded coordination | — |
