@@ -75,6 +75,7 @@ async def run_investigate_command(
         details = output
 
     disabled = getattr(args, "disable_provider", ())
+    cancelled: AfterlifeInvestigationCancelled | None = None
     with ExitStack() as resources:
         db = None
         if not args.no_save:
@@ -105,11 +106,8 @@ async def run_investigate_command(
                         request, on_progress=progress.record, on_details=capture_details
                     )
         except AfterlifeInvestigationCancelled as exc:
-            if progress is not None:
-                progress.finish(InvestigationStatus.CANCELLED)
-            if db is not None:
-                InvestigationRepository(db).save_result(request, exc.result)
-            raise
+            result = exc.result
+            cancelled = exc
         except (KeyboardInterrupt, asyncio.CancelledError):
             if progress is not None:
                 progress.finish(InvestigationStatus.CANCELLED)
@@ -126,7 +124,8 @@ async def run_investigate_command(
             InvestigationRepository(db).save_result(request, result)
 
     if args.json_output:
-        print(result.model_dump_json(indent=2))
+        if cancelled is None:
+            print(result.model_dump_json(indent=2))
     else:
         console = make_console()
         render_investigation(console, result, repository=request.target_repository, details=details)
@@ -140,6 +139,8 @@ async def run_investigate_command(
                 and "depsdev" not in disabled,
             )
 
+    if cancelled is not None:
+        raise cancelled
     return 1 if result.status == InvestigationStatus.FAILED else 0
 
 

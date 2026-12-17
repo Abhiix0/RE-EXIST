@@ -719,8 +719,9 @@ def test_cancellation_persists_partial_evidence_to_database(
     ]
     exit_code = run_cli(args, github_config=GitHubConfig())
     assert exit_code == 130, f"Cancellation should return exit code 130; got {exit_code}"
-    err = capsys.readouterr().err
-    assert "cancelled" in err.lower(), "Cancellation message should appear in stderr"
+    output = capsys.readouterr()
+    assert "cancelled" in output.err.lower(), "Cancellation message should appear in stderr"
+    assert "Evidence records:" in output.out
 
     # The cancelled investigation must be retrievable from the database.
     assert run_cli(["--db-path", db_path, "history", "list", "--json"]) == 0

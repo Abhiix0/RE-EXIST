@@ -51,6 +51,18 @@ def test_cli_invalid_option_names_the_relevant_help(
     assert "reexist afterlife discover --help" in output.err
 
 
+def test_invalid_provider_configuration_never_echoes_input(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sample = "synthetic-credential"
+    monkeypatch.setenv("GITHUB_TOKEN", sample + "\ninvalid")
+    assert run_cli(["afterlife", "inspect", "org/tool", "--json"]) == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert sample not in output.err
+    assert "GITHUB_TOKEN" in json.loads(output.err)["error"]
+
+
 def test_terminal_history_escapes_controls_without_altering_json(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

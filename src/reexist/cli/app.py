@@ -6,15 +6,18 @@ import argparse
 import asyncio
 import json
 import os
+import sqlite3
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Never
 
+from pydantic import ValidationError
+
 from reexist import __version__
 from reexist.afterlife.discovery import DiscoveryIntent, RepositoryDiscoveryService
 from reexist.afterlife.investigation import AfterlifePipeline
-from reexist.cli.presentation import terminal_text
+from reexist.cli.presentation import make_console, terminal_text, text
 from reexist.intelligence.github import GitHubClient, GitHubConfig
 from reexist.memory import SQLiteDatabase
 
@@ -181,7 +184,7 @@ def _print_error(message: str, *, json_output: bool) -> None:
     if json_output:
         print(json.dumps({"error": message}), file=sys.stderr)
     else:
-        print(f"Error: {terminal_text(message)}", file=sys.stderr)
+        make_console(stderr=True).print(text(f"Error: {message}", style="error"))
 
 
 def run_cli(
@@ -216,9 +219,24 @@ def run_cli(
     except (KeyboardInterrupt, asyncio.CancelledError):
         _print_error("Operation cancelled by user.", json_output=json_output)
         return 130
-    except ValueError as exc:
-        _print_error(str(exc), json_output=json_output)
+    except ValidationError as exc:
+        fields = {
+            ".".join(str(part) for part in error["loc"])
+            for error in exc.errors(include_input=False, include_context=False, include_url=False)
+            if error["loc"]
+        }
+        locations = ", ".join(sorted(fields)) or "investigation options"
+        _print_error(f"Invalid {locations}. See command --help.", json_output=json_output)
         return 2
+    except ValueError:
+        _print_error("Invalid input. See command --help.", json_output=json_output)
+        return 2
+    except (OSError, sqlite3.Error):
+        _print_error(
+            "Local file or storage operation failed. Check the path and permissions.",
+            json_output=json_output,
+        )
+        return 1
     except Exception as exc:
         _print_error(f"Unexpected error: {type(exc).__name__}", json_output=json_output)
         return 1
@@ -242,7 +260,14 @@ async def _handle_afterlife(
 
     from reexist.cli.commands import run_discover_command, run_investigate_command
 
-    cfg = github_config or GitHubConfig.from_env()
+    try:
+        cfg = github_config or GitHubConfig.from_env()
+    except ValueError:
+        _print_error(
+            "Invalid GitHub configuration. Check GITHUB_TOKEN and REEXIST_GITHUB_* settings.",
+            json_output=args.json_output,
+        )
+        return 2
     if sub in {"investigate", "inspect"}:
         return await run_investigate_command(
             args,

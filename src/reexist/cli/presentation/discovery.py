@@ -7,6 +7,7 @@ from rich.text import Text
 
 from reexist.afterlife.discovery import DiscoveryResult
 from reexist.cli.presentation import fields, panel, table, text
+from reexist.cli.presentation.errors import issue_text
 
 
 def render_discovery(console: Console, result: DiscoveryResult, *, request_limit: int) -> None:
@@ -99,4 +100,4 @@ def render_discovery(console: Console, result: DiscoveryResult, *, request_limit
     for warning in diagnostics.warnings:
         console.print(text(warning, style="muted"))
     for error in result.errors:
-        console.print(text(f"{error.component} | {error.code}", style="error"))
+        console.print(issue_text(error))

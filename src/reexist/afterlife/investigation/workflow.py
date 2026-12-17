@@ -616,10 +616,11 @@ class AfterlifePipeline:
             )
         except asyncio.CancelledError as exc:
             if latest is not None and latest.evidence:
+                output = latest.model_copy(update={"completed_at": utc_now()})
+                if on_details is not None:
+                    on_details(output)
                 raise AfterlifeInvestigationCancelled(
-                    to_shared_investigation_result(
-                        request, latest.model_copy(update={"completed_at": utc_now()})
-                    )
+                    to_shared_investigation_result(request, output)
                 ) from exc
             raise
         except Exception as exc:

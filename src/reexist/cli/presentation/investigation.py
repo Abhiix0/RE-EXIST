@@ -9,6 +9,7 @@ from reexist.afterlife.investigation.models import (
     AfterlifeInvestigationOutput,
 )
 from reexist.cli.presentation import fields, panel, status_text, text
+from reexist.cli.presentation.errors import issue_text
 from reexist.models import InvestigationMode, InvestigationResult
 
 
@@ -112,6 +113,13 @@ def render_investigation(
         rows.append((label, text(result.verdict.value, style=accent)))
     if result.verdict_rationale:
         rows.append(("Rationale", text(result.verdict_rationale)))
+    if result.partial_info.is_partial:
+        reason = result.partial_info.reason or "Some stages could only provide partial findings."
+        rows.append(("Coverage", text(reason, style="partial")))
+        if result.partial_info.incomplete_stages:
+            rows.append(("Incomplete", text(", ".join(result.partial_info.incomplete_stages))))
+        if result.partial_info.budget_exhausted:
+            rows.append(("Next step", text("Narrow the scope or increase the relevant limit.")))
     if result.feasibility is not None:
         rows.append(("Feasibility", text(result.feasibility.status.value)))
         rows.append(("Technical condition", text(result.feasibility.technical_summary)))
@@ -135,4 +143,4 @@ def render_investigation(
         for unknown in result.unknowns:
             console.print(text(f"- {unknown}"))
     for error in result.errors:
-        console.print(text(f"{error.component} | {error.code}", style="error"))
+        console.print(issue_text(error))
