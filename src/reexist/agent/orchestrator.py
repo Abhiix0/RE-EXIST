@@ -44,7 +44,7 @@ if TYPE_CHECKING:
     from reexist.afterlife import AfterlifePipeline
     from reexist.afterlife.investigation.models import AfterlifeInvestigationOutput
     from reexist.agent.cross_lifecycle_research import CrossLifecycleRepositoryResearch
-    from reexist.beforelife import BeforelifePipeline
+    from reexist.beforelife import BeforelifeInvestigationOutput, BeforelifePipeline
 
 # Type aliases for pipeline factory functions (async context managers)
 BeforelifeFactory = Callable[
@@ -109,6 +109,7 @@ class AgentOrchestrator:
         afterlife_factory: AfterlifeFactory | None = None,
         linked_factory: LinkedResearchFactory | None = None,
         on_afterlife_details: Callable[[AfterlifeInvestigationOutput], None] | None = None,
+        on_beforelife_details: Callable[[BeforelifeInvestigationOutput], None] | None = None,
     ) -> InvestigationResult:
         """Execute investigation by routing to foundation(s) based on mode.
 
@@ -127,7 +128,11 @@ class AgentOrchestrator:
         mode = request.mode
 
         if mode == InvestigationMode.BEFORELIFE:
-            return self._assess(await self._route_beforelife(request, beforelife_factory))
+            return self._assess(
+                await self._route_beforelife(
+                    request, beforelife_factory, on_details=on_beforelife_details
+                )
+            )
         if mode == InvestigationMode.AFTERLIFE:
             return self._assess(
                 await self._route_afterlife(
@@ -141,7 +146,12 @@ class AgentOrchestrator:
             and afterlife_factory is not None
         ):
             return await self._run_linked_foundations(
-                request, beforelife_factory, afterlife_factory, linked_factory, on_afterlife_details
+                request,
+                beforelife_factory,
+                afterlife_factory,
+                linked_factory,
+                on_afterlife_details,
+                on_beforelife_details,
             )
         if mode == InvestigationMode.EXPLORE:
             return await self._route_explore(request, beforelife_factory, afterlife_factory)
@@ -158,6 +168,8 @@ class AgentOrchestrator:
         self,
         request: InvestigationRequest,
         factory: BeforelifeFactory | None,
+        *,
+        on_details: Callable[[BeforelifeInvestigationOutput], None] | None = None,
     ) -> InvestigationResult:
         """Route single-foundation BEFORELIFE investigation."""
         if factory is None:
@@ -168,7 +180,9 @@ class AgentOrchestrator:
 
         try:
             async with factory(request) as pipeline:
-                return await pipeline.investigate(request)
+                if on_details is None:
+                    return await pipeline.investigate(request)
+                return await pipeline.investigate(request, on_details=on_details)
         except asyncio.CancelledError as exc:
             if isinstance(partial := getattr(exc, "result", None), InvestigationResult):
                 return partial
@@ -294,6 +308,7 @@ class AgentOrchestrator:
         afterlife_factory: AfterlifeFactory,
         linked_factory: LinkedResearchFactory,
         on_afterlife_details: Callable[[AfterlifeInvestigationOutput], None] | None,
+        on_beforelife_details: Callable[[BeforelifeInvestigationOutput], None] | None,
     ) -> InvestigationResult:
         """Follow one seed across foundations using explicit non-overlapping allocations."""
         from reexist.agent.cross_lifecycle_research import LinkedDiscovery, LinkedResearchCancelled
@@ -349,7 +364,9 @@ class AgentOrchestrator:
                 on_afterlife_details(output)
 
         async def research_problem(child: InvestigationRequest) -> InvestigationResult:
-            return await self._route_beforelife(child, beforelife_factory)
+            return await self._route_beforelife(
+                child, beforelife_factory, on_details=on_beforelife_details
+            )
 
         async def research_repository(child: InvestigationRequest) -> InvestigationResult:
             return await self._route_afterlife(child, afterlife_factory, on_details=collect)

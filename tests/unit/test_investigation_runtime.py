@@ -77,3 +77,64 @@ async def test_beforelife_runtime_counts_raw_and_shared_provider_attempts_togeth
     result = await runtime.investigate(request)
     assert len(attempts) == 2
     assert result.partial_info.is_partial
+
+
+def test_foundation_details_roundtrip_across_v2_upgrade_without_duplicate_row(
+    tmp_path, monkeypatch
+) -> None:
+    from reexist.afterlife.investigation.models import AfterlifeInvestigationOutput
+    from reexist.memory import InvestigationRepository, database
+    from reexist.models import InvestigationResult, InvestigationStatus
+    from reexist.runtime import FoundationDetails
+
+    db = SQLiteDatabase(tmp_path / "upgrade.sqlite3")
+    migrations = database.MIGRATIONS
+    try:
+        monkeypatch.setattr(database, "MIGRATIONS", migrations[:2])
+        assert db.initialize() == 2
+        repository = InvestigationRepository(db)
+        request = InvestigationRequest(mode="compare", objective="Compare a dormant project")
+        result = InvestigationResult(
+            request_id=request.request_id,
+            mode=request.mode,
+            status="partial",
+            summary="Recovery is incomplete.",
+            partial_info={"is_partial": True},
+        )
+        with db.transaction() as connection:
+            connection.execute(
+                "INSERT INTO investigations "
+                "(investigation_id, request_id, mode, status, objective, request_json, "
+                "result_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    result.investigation_id,
+                    request.request_id,
+                    request.mode.value,
+                    result.status.value,
+                    request.objective,
+                    request.model_dump_json(),
+                    result.model_dump_json(),
+                    request.created_at.isoformat(),
+                    request.created_at.isoformat(),
+                ),
+            )
+        db.close()
+        monkeypatch.setattr(database, "MIGRATIONS", migrations)
+        assert db.initialize() == 3
+        assert repository.get_result(result.investigation_id) == result
+        assert repository.get_details_json(result.investigation_id) is None
+        details = FoundationDetails(
+            afterlife=AfterlifeInvestigationOutput(
+                investigation_id="afterlife-child",
+                request_id=request.request_id,
+                status=InvestigationStatus.PARTIAL,
+                unknowns=["License is uncertain."],
+            )
+        )
+        repository.save_result(request, result, details_json=details.model_dump_json())
+        stored = repository.get_details_json(result.investigation_id)
+        assert stored is not None
+        assert FoundationDetails.model_validate_json(stored) == details
+        assert len(repository.list_investigations()) == 1
+    finally:
+        db.close()

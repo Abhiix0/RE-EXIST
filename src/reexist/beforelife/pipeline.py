@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from uuid import uuid4
 
@@ -68,9 +68,12 @@ from reexist.tools.research import DDGSWebSearchProvider, WebSearchProvider
 class BeforelifeInvestigationCancelled(asyncio.CancelledError):
     """Cancellation error carrying partial BEFORELIFE investigation findings."""
 
-    def __init__(self, result: InvestigationResult) -> None:
+    def __init__(
+        self, result: InvestigationResult, details: BeforelifeInvestigationOutput | None = None
+    ) -> None:
         super().__init__("BEFORELIFE investigation cancelled.")
         self.result = result
+        self.details = details
 
 
 class BeforelifeInvestigationOutput(ReexistBaseModel):
@@ -435,7 +438,7 @@ class BeforelifePipeline:
         except asyncio.CancelledError as exc:
             output = _build_output(is_partial=True, reason="Investigation cancelled.")
             partial_res = self.to_investigation_result(request, output, cancelled=True)
-            raise BeforelifeInvestigationCancelled(partial_res) from exc
+            raise BeforelifeInvestigationCancelled(partial_res, output) from exc
 
     def to_investigation_result(
         self,
@@ -499,9 +502,17 @@ class BeforelifePipeline:
         request: InvestigationRequest,
         *,
         repository: InvestigationRepository | None = None,
+        on_details: Callable[[BeforelifeInvestigationOutput], None] | None = None,
     ) -> InvestigationResult:
         """Run BL-01..BL-08, return InvestigationResult, and optionally persist via SQLite."""
-        output = await self.run_detailed(request)
+        try:
+            output = await self.run_detailed(request)
+        except BeforelifeInvestigationCancelled as exc:
+            if on_details is not None and exc.details is not None:
+                on_details(exc.details)
+            raise
+        if on_details is not None:
+            on_details(output)
         result = self.to_investigation_result(request, output)
         if repository is not None:
             repository.save_result(request, result)

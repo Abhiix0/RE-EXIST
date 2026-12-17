@@ -18,16 +18,27 @@ from reexist.afterlife.investigation.workflow import AfterlifePipeline
 from reexist.agent.config import ModelProviderConfig
 from reexist.agent.cross_lifecycle_research import CrossLifecycleRepositoryResearch
 from reexist.agent.orchestrator import AgentOrchestrator
-from reexist.beforelife.pipeline import BeforelifePipeline, open_beforelife_pipeline
+from reexist.beforelife.pipeline import (
+    BeforelifeInvestigationOutput,
+    BeforelifePipeline,
+    open_beforelife_pipeline,
+)
 from reexist.intelligence.depsdev import DepsDevConfig
 from reexist.intelligence.github import GitHubClient, GitHubConfig
 from reexist.intelligence.osv import OSVConfig
 from reexist.intelligence.pypi import PyPIConfig
 from reexist.memory import InvestigationRepository, ProviderCache, SQLiteDatabase
-from reexist.models import InvestigationRequest, InvestigationResult
+from reexist.models import InvestigationRequest, InvestigationResult, ReexistBaseModel
 from reexist.tools.budget import RequestBudgetTracker
 
 TransportFactory = Callable[[str], httpx.AsyncBaseTransport | None]
+
+
+class FoundationDetails(ReexistBaseModel):
+    """Typed foundation snapshots saved with a single top-level investigation."""
+
+    beforelife: BeforelifeInvestigationOutput | None = None
+    afterlife: AfterlifeInvestigationOutput | None = None
 
 
 class InvestigationRuntime:
@@ -71,6 +82,16 @@ class InvestigationRuntime:
 
         def allocation(child: InvestigationRequest) -> RequestBudgetTracker:
             return RequestBudgetTracker(max_requests=child.budget.max_requests, parent=parent)
+
+        details = FoundationDetails()
+
+        def capture_afterlife(output: AfterlifeInvestigationOutput) -> None:
+            details.afterlife = output
+            if on_afterlife_details is not None:
+                on_afterlife_details(output)
+
+        def capture_beforelife(output: BeforelifeInvestigationOutput) -> None:
+            details.beforelife = output
 
         @asynccontextmanager
         async def beforelife(child: InvestigationRequest) -> AsyncIterator[BeforelifePipeline]:
@@ -128,8 +149,9 @@ class InvestigationRuntime:
             beforelife_factory=beforelife,
             afterlife_factory=afterlife,
             linked_factory=linked,
-            on_afterlife_details=on_afterlife_details,
+            on_afterlife_details=capture_afterlife,
+            on_beforelife_details=capture_beforelife,
         )
         if self.repository is not None and persist:
-            self.repository.save_result(request, result)
+            self.repository.save_result(request, result, details_json=details.model_dump_json())
         return result
