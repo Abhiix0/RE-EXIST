@@ -21,7 +21,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | J00.03 | Completed | Evidence integrity | Validate ID, URL and type before scoring, confidence or verdict attribution · fix(evidence): enforce complete evidence reference integrity |
 | J00.04 | Completed | Execution contracts | Document parent ownership, bounded children and parent-only persistence · docs(core): establish cross-lifecycle execution contracts |
 | J00.05 | Completed | Contract verification | Legacy records roundtrip with empty optional fields. Run full phase gates · test(core): verify cross-lifecycle contract compatibility |
-| J01.01 | Pending | Problem-to-repository discovery | — |
+| J01.01 | Completed | Problem-to-repository discovery | Search actual validated cluster with repository discovery and preserve diagnostics · feat(intelligence): match validated problems to repository implementations |
 | J01.02 | Pending | Relationship validation | — |
 | J01.03 | Pending | Recovery candidates | — |
 | J01.04 | Pending | Maintained alternatives | — |
