@@ -31,10 +31,12 @@ class VerdictResolver:
     ) -> OpportunityVerdict:
         """Select by documented coverage and feasibility without comparing standalone totals."""
         strategies = {assessment.strategy: assessment for assessment in result.strategy_assessments}
+        index = EvidenceIndex(result.evidence)
         eligible = {
             strategy
             for strategy, assessment in strategies.items()
             if assessment.applicability is StrategyApplicability.ELIGIBLE
+            and any(index.resolve(ref) for ref in assessment.evidence_refs)
         }
         priority = (
             UnifiedVerdict.PASS,
@@ -78,8 +80,10 @@ class VerdictResolver:
             verdict=selected,
             rationale=assessment.rationale,
             confidence=confidence.level,
-            key_evidence_refs=assessment.evidence_refs[:10],
-            counterevidence_refs=assessment.counterevidence_refs[:10],
+            key_evidence_refs=[ref for ref in assessment.evidence_refs if index.resolve(ref)][:10],
+            counterevidence_refs=[
+                ref for ref in assessment.counterevidence_refs if index.resolve(ref)
+            ][:10],
             rejected_strategies=rejected,
             unresolved_uncertainties=unknowns,
             validation_steps=unknowns[:5],

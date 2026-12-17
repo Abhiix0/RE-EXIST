@@ -1,5 +1,7 @@
+import pytest
+
 from reexist.agent.synthesis import reconcile_evidence
-from reexist.models import EvidenceRecord
+from reexist.models import EvidenceRecord, UnifiedVerdict
 
 
 def test_source_collisions_are_quarantined_and_counterevidence_is_preserved() -> None:
@@ -100,6 +102,8 @@ def test_recovery_does_not_treat_unknown_or_denied_license_as_permission() -> No
 
 
 def test_comparative_verdict_prefers_adequate_existing_solution_over_higher_score() -> None:
+    from test_repository_search import problem_result
+
     from reexist.models import (
         ConfidenceAssessment,
         InvestigationResult,
@@ -120,17 +124,20 @@ def test_comparative_verdict_prefers_adequate_existing_solution_over_higher_scor
             "started_at": "2026-01-01T00:00:00Z",
         }
     )
+    result.evidence = problem_result().evidence
     result.strategy_assessments = [
         StrategyAssessment(
             strategy=UnifiedVerdict.BUILD,
             applicability=StrategyApplicability.ELIGIBLE,
             rationale="Building is technically feasible.",
+            evidence_refs=[result.evidence[0].to_reference()],
             score=ScoreBreakdown(weighted_total=93),
         ),
         StrategyAssessment(
             strategy=UnifiedVerdict.PASS,
             applicability=StrategyApplicability.ELIGIBLE,
             rationale="An evaluated maintained solution meets the need.",
+            evidence_refs=[result.evidence[0].to_reference()],
         ),
         StrategyAssessment(
             strategy=UnifiedVerdict.INVESTIGATE,
@@ -152,3 +159,61 @@ def test_comparative_verdict_prefers_adequate_existing_solution_over_higher_scor
     assert UnifiedVerdict.BUILD in verdict.rejected_strategies
     disputed = confidence.model_copy(update={"contradiction_count": 1})
     assert resolver.resolve_comparison(result, disputed).verdict is UnifiedVerdict.INVESTIGATE
+
+
+@pytest.mark.parametrize(
+    ("proposal", "status", "conflicts", "expected"),
+    [
+        (UnifiedVerdict.BUILD, "completed", 0, UnifiedVerdict.BUILD),
+        (UnifiedVerdict.REVIVE, "completed", 0, UnifiedVerdict.REVIVE),
+        (UnifiedVerdict.MODERNIZE, "completed", 0, UnifiedVerdict.MODERNIZE),
+        (UnifiedVerdict.REIMAGINE, "completed", 0, UnifiedVerdict.REIMAGINE),
+        (UnifiedVerdict.EXTEND, "completed", 0, UnifiedVerdict.EXTEND),
+        (UnifiedVerdict.PROTOTYPE, "completed", 0, UnifiedVerdict.PROTOTYPE),
+        (UnifiedVerdict.PRESERVE, "completed", 0, UnifiedVerdict.PRESERVE),
+        (UnifiedVerdict.PASS, "completed", 0, UnifiedVerdict.PASS),
+        (UnifiedVerdict.BUILD, "partial", 0, UnifiedVerdict.INVESTIGATE),
+        (UnifiedVerdict.REVIVE, "completed", 1, UnifiedVerdict.INVESTIGATE),
+    ],
+)
+def test_comparative_verdict_respects_execution_and_evidence_state(
+    proposal, status, conflicts, expected
+) -> None:
+    from test_repository_search import problem_result
+
+    from reexist.models import ConfidenceAssessment, InvestigationResult
+    from reexist.models.investigation import StrategyApplicability, StrategyAssessment
+    from reexist.scoring import VerdictResolver
+
+    result = InvestigationResult.model_validate(
+        {
+            "request_id": "run",
+            "mode": "compare",
+            "status": status,
+            "summary": "The strategy requires a complete comparison.",
+            "verdict": "investigate",
+            "started_at": "2026-01-01T00:00:00Z",
+            "completed_at": "2026-01-02T00:00:00Z",
+            "partial_info": {"is_partial": status == "partial"},
+        }
+    )
+    result.evidence = problem_result().evidence
+    result.strategy_assessments = [
+        StrategyAssessment(
+            strategy=item,
+            applicability=StrategyApplicability.ELIGIBLE,
+            rationale="Comparison findings support this decision.",
+            evidence_refs=[result.evidence[0].to_reference()],
+        )
+        for item in (proposal, UnifiedVerdict.INVESTIGATE)
+    ]
+    confidence = ConfidenceAssessment.model_validate(
+        {
+            "level": "moderate",
+            "contradiction_count": conflicts,
+            "source_reliability_summary": "Independently sourced observations.",
+            "independent_evidence_count": 2,
+            "rationale": "Source reliability and coverage were reviewed.",
+        }
+    )
+    assert VerdictResolver().resolve_comparison(result, confidence).verdict is expected

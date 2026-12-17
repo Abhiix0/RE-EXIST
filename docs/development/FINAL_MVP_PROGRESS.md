@@ -8,7 +8,7 @@ urllib3 SOCKS dependency warning. Checks used the temporary uv cache and a
 workspace-local pytest base directory. F00.02 required zero source fixes.
 
 Phases proceed in order. Each phase depends on the preceding acceptance checks.
-The next implementation checkpoint is J02.01. Commit subjects and hashes in Git
+The next implementation checkpoint is J03.01. Commit subjects and hashes in Git
 identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 
 | Checkpoint | Status | Scope | Verification and commit |
@@ -35,7 +35,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | J02.04 | Completed | Comparative verdict | Compare source-backed strategies without selecting by standalone scores · feat(agent): synthesize evidence-backed comparative verdicts |
 | J02.05 | Completed | Orchestration | Follow a validated seed across the foundations using the shared orchestrator · feat(agent): orchestrate bidirectional cross-lifecycle investigations |
 | J02.06 | Completed | Comparative dossiers | Export strategy eligibility, sources, unknowns and relationships through the existing dossier · feat(dossiers): assemble complete cross-lifecycle strategy comparisons |
-| J02.07 | Pending | Strategy evaluation fixtures | — |
+| J02.07 | Completed | Strategy evaluation fixtures | Evaluate all nine outcomes and reject non-source-backed favorable assessments · test(agent): evaluate cross-lifecycle recommendation correctness |
 | J03.01 | Pending | Runtime composition | — |
 | J03.02 | Pending | Parent budgets | — |
 | J03.03 | Pending | Cancellation and partial results | — |
