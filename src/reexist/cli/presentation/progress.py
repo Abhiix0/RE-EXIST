@@ -60,7 +60,7 @@ class InvestigationProgress:
             console=self.console,
             redirect_stdout=False,
             redirect_stderr=False,
-            transient=True,
+            transient=False,
         ) as live:
             self.live = live
             try:

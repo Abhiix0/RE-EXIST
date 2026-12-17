@@ -145,4 +145,5 @@ Branch `feat/rich-cli` starts at `b2648c7` (A16 and B13 present, 15 commits ahea
 | A17.07 | Mocked shared transport confirms request counts, provider limits and disabled/budget-limited outcomes. | `feat(cli): visualize provider and investigation diagnostics` |
 | A17.08 | History and evidence round trips, interactive deletion and documented automation covered. | `feat(cli): improve investigation history and evidence views` |
 | A17.09 | Partial cancellation retains CLI findings and SQLite evidence, and invalid provider config redacts input. | `feat(cli): improve error and partial-result presentation` |
+| A17.10 | Narrow ASCII, NO_COLOR, forced-color redirection and untrusted control text covered. | `fix(cli): harden terminal rendering and compatibility` |
 | Checkpoint updates | Pending | |
