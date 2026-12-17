@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from reexist.beforelife.pipeline import BeforelifeInvestigationOutput
+from reexist.dossiers.creation import assemble_creation
 from reexist.dossiers.models import (
     DossierDiagnostic,
     DossierFinding,
@@ -45,15 +47,47 @@ def _next_actions(result: InvestigationResult, unknowns: list[str]) -> list[str]
     return list(dict.fromkeys(actions))
 
 
+def _validate_details(
+    result: InvestigationResult,
+    mode: InvestigationMode,
+    request_id: str,
+    investigation_id: str,
+) -> None:
+    if result.mode not in {mode, InvestigationMode.EXPLORE, InvestigationMode.COMPARE}:
+        raise ValueError("Foundation details do not apply to this investigation mode.")
+    if request_id != result.request_id or (
+        result.mode is mode and investigation_id != result.investigation_id
+    ):
+        raise ValueError("Foundation details must belong to this investigation.")
+
+
 def assemble_dossier(
     result: InvestigationResult,
     *,
     objective: str | None = None,
     target_repository: str | None = None,
+    beforelife_details: BeforelifeInvestigationOutput | None = None,
 ) -> OpportunityDossier:
     """Assemble a report from published findings without running research or scoring."""
     feasibility = result.feasibility
     assessment = result.beforelife_assessment
+    if beforelife_details is not None:
+        _validate_details(
+            result,
+            InvestigationMode.BEFORELIFE,
+            beforelife_details.request_id,
+            beforelife_details.investigation_id,
+        )
+        if assessment is None:
+            assessment = beforelife_details.assessment
+    creation = assemble_creation(result, beforelife_details)
+    assumptions = list(assessment.key_assumptions) if assessment else []
+    if creation and creation.mvp:
+        assumptions.extend(creation.mvp.assumptions)
+    reported_assumptions = [
+        DossierFinding(label="Reported assumption", detail=item)
+        for item in dict.fromkeys(assumptions)
+    ]
     opportunity_id = (
         assessment.opportunity_id
         if result.mode is InvestigationMode.BEFORELIFE and assessment is not None
@@ -87,7 +121,8 @@ def assemble_dossier(
         feasibility=feasibility,
         alternatives=result.alternatives,
         risks=result.risks,
-        assumptions=[
+        assumptions=reported_assumptions
+        + [
             DossierFinding(
                 label="Unverified assumption",
                 detail=record.claim,
@@ -103,4 +138,5 @@ def assemble_dossier(
             DossierDiagnostic(code=error.code, component=error.component, retryable=error.retryable)
             for error in result.errors
         ],
+        creation=creation,
     ).model_copy(deep=True)

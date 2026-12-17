@@ -38,4 +38,5 @@ Checks used the temporary uv cache and a workspace-local pytest base directory.
 | B16.01 | Reviewed rubric, independence, eligibility and all nine strategies. Added failed and cancelled execution regressions. [Assessment audit](ASSESSMENT_AUDIT.md) | `docs(scoring): audit assessment semantics and calibration requirements` |
 | B16.02 | Versioned local dossier model validates and round-trips all four modes. | `feat(dossiers): define unified opportunity dossier contracts` |
 | B16.03 | Deterministic projection preserves recorded assessment authority, evidence and unknowns. | `feat(dossiers): implement shared evidence-backed dossier assembly` |
+| B16.04 | Creation projection covers persisted problem and demand plus source-linked detailed workflows. | `feat(dossiers): assemble creation opportunity assessments` |
 | Pending B16 checkpoints | | |

@@ -64,3 +64,53 @@ def test_common_assembly_preserves_assessment_authority_without_rescoring() -> N
     assert dossier.opportunity_score == 56
     assert dossier.score_breakdown == resolved.score_breakdown
     assert assemble_dossier(resolved) == dossier
+
+
+def test_creation_uses_existing_problem_assessment_and_detailed_workflow() -> None:
+    from tests.fixtures import make_completed_result
+    from tests.unit.test_scoring import _assessment
+
+    from reexist.beforelife.discovery.models import DiscoveryStrategyKind, ProblemObservation
+    from reexist.beforelife.pipeline import BeforelifeInvestigationOutput
+    from reexist.dossiers import assemble_dossier
+
+    result = make_completed_result(mode=InvestigationMode.BEFORELIFE)
+    assessment = _assessment(result.evidence)
+    assessment.key_assumptions.append("Offline workflows remain important.")
+    result.beforelife_assessment = assessment
+    details = BeforelifeInvestigationOutput(
+        investigation_id=result.investigation_id,
+        request_id=result.request_id,
+        observations=[
+            ProblemObservation(
+                observation_id="one",
+                strategy=next(iter(DiscoveryStrategyKind)),
+                title="Scripts break when offline",
+                problem_description="Developers cannot start routine offline scripts.",
+                affected_workflow="Running local development scripts",
+                relevant_users="Python maintainers",
+                source_evidence=result.evidence[0],
+            )
+        ],
+    )
+    saved = assemble_dossier(result)
+    assert saved.creation is not None
+    assert saved.creation.observed_workflows == []
+    dossier = assemble_dossier(result, beforelife_details=details)
+    assert dossier.opportunity_id == assessment.opportunity_id
+    assert dossier.creation is not None
+    assert dossier.creation.problem == assessment.primary_cluster
+    assert dossier.creation.demand == assessment.demand
+    assert dossier.creation.competitors == assessment.competitors
+    assert [item.detail for item in dossier.creation.observed_workflows] == [
+        "Running local development scripts",
+        "Python maintainers",
+    ]
+    assert dossier.assumptions[0].detail == "Offline workflows remain important."
+    with pytest.raises(ValueError, match="belong"):
+        assemble_dossier(
+            result,
+            beforelife_details=details.model_copy(
+                update={"request_id": "another-request"},
+            ),
+        )
