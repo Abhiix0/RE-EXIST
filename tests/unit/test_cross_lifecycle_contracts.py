@@ -19,3 +19,21 @@ def test_relationship_requires_sources_for_confirmation() -> None:
     )
     with pytest.raises(ValidationError, match="requires supporting evidence"):
         OpportunityRelationship.model_validate({**payload, "status": "confirmed"})
+
+
+def test_strategy_assessment_preserves_blockers_without_requiring_a_score() -> None:
+    from reexist.models.investigation import StrategyAssessment
+
+    payload = {
+        "strategy": "revive",
+        "foundation": "afterlife",
+        "applicability": "blocked",
+        "rationale": "Redistribution permission was denied.",
+        "blockers": ["Redistribution denied"],
+        "unknowns": ["Replacement component effort"],
+    }
+    assessment = StrategyAssessment.model_validate(payload)
+    assert assessment.score is None
+    assert StrategyAssessment.model_validate_json(assessment.model_dump_json()) == assessment
+    with pytest.raises(ValidationError, match="cannot have hard blockers"):
+        StrategyAssessment.model_validate({**payload, "applicability": "eligible"})

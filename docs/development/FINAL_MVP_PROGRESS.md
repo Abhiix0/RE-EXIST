@@ -17,7 +17,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | F00.02 | Completed | Baseline verification | 6be83c8 · 572 passed, 3 skips, build passed |
 | F00.03 | Completed | Execution ledger | This ledger commit · gates rerun at the F00 boundary |
 | J00.01 | Completed | Relationship contracts | Typed links and source requirement verified by fixture · feat(core): define cross-lifecycle relationship contracts |
-| J00.02 | Pending | Strategy assessments | — |
+| J00.02 | Completed | Strategy assessments | Eligibility, effort, confidence, and optional scoring retained · feat(core): define strategy-specific assessment contracts |
 | J00.03 | Pending | Evidence integrity | — |
 | J00.04 | Pending | Execution contracts | — |
 | J00.05 | Pending | Contract verification | — |
