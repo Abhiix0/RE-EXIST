@@ -58,7 +58,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | B17.04 | Completed | Verdict evaluation | Prevent a mismatched source URL from justifying an extension · fix(agent): preserve strategy tradeoffs and source-backed eligibility |
 | B17.05 | Blocked | Groq | No authorized key or configured model was present · docs(evaluation): record Groq live verification constraints |
 | B17.06 | Blocked | Ollama | No local endpoint and model was configured · docs(evaluation): record Ollama live verification constraints |
-| B17.07 | Pending | Security | — |
+| B17.07 | Completed | Security | Reject credentials in HTTP URLs, unchecked redirects and misattributed dossier confirmations · fix(security): harden research and agent execution boundaries |
 | B17.08 | Pending | Lifecycle tests | — |
 | B17.09 | Pending | Live evaluation | — |
 | B17.10 | Pending | Intelligence report | — |

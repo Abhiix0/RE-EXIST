@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from reexist.models import EvidenceRecord, EvidenceReference, InvestigationMode, ReexistBaseModel
 from reexist.models.assessments import ScoreBreakdown
+from reexist.models.cross_lifecycle import OpportunityRelationship, RelationshipStatus
 
 if TYPE_CHECKING:
     from reexist.dossiers.models import OpportunityDossier
@@ -118,12 +119,29 @@ def _normalize(value: object, catalog: _EvidenceCatalog, location: str) -> objec
                 retained.append(_normalize(item, catalog, f"{location}[{index}]"))
         return retained
     if isinstance(value, BaseModel):
-        return value.model_copy(
-            update={
-                name: _normalize(getattr(value, name), catalog, f"{location}.{name}")
-                for name in type(value).model_fields
-            }
-        )
+        fields = {
+            name: _normalize(getattr(value, name), catalog, f"{location}.{name}")
+            for name in type(value).model_fields
+        }
+        if (
+            isinstance(value, OpportunityRelationship)
+            and value.status is RelationshipStatus.CONFIRMED
+            and any(
+                catalog.resolve(ref, f"{location}.evidence_refs") is None
+                for ref in value.evidence_refs
+            )
+        ):
+            fields["status"] = (
+                RelationshipStatus.PLAUSIBLE
+                if fields["evidence_refs"]
+                else RelationshipStatus.UNSUPPORTED
+            )
+            fields["rationale"] = "One or more sources required for confirmation were unavailable."
+            fields["uncertainties"] = [
+                *value.uncertainties,
+                "Review the relationship's source references.",
+            ]
+        return value.model_copy(update=fields)
     return value
 
 
