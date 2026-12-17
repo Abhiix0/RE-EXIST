@@ -241,7 +241,11 @@ async def test_pipeline_dormant_with_surviving_demand_and_vulnerable_deps() -> N
         detailed = await pipeline.run_detailed(req, on_progress=events.append)
         shared = await pipeline.investigate(req)
 
-    assert len(events) >= 4
+    assert [(event.stage, event.state.value) for event in events if event.stage == "discovery"] == [
+        ("discovery", "running"),
+        ("discovery", "completed"),
+    ]
+    assert any(event.stage == "recovery" and event.state.value == "completed" for event in events)
     report = detailed.candidate_reports[0]
     assert report.dormancy is not None
     assert report.dormancy.status == MaintenanceStatus.POTENTIALLY_DORMANT

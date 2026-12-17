@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import sys
 from contextlib import ExitStack
@@ -18,10 +19,16 @@ from reexist.afterlife.discovery import (
 )
 from reexist.afterlife.investigation import (
     AfterlifeInvestigationCancelled,
-    AfterlifeProgressEvent,
+    AfterlifeInvestigationOutput,
     open_investigation_pipeline,
 )
-from reexist.cli.app import DiscoveryFactory, PipelineFactory, terminal_text
+from reexist.cli.app import DiscoveryFactory, PipelineFactory
+from reexist.cli.presentation import make_console, text
+from reexist.cli.presentation.diagnostics import render_diagnostics
+from reexist.cli.presentation.discovery import render_discovery
+from reexist.cli.presentation.history import render_evidence, render_history
+from reexist.cli.presentation.investigation import render_investigation
+from reexist.cli.presentation.progress import InvestigationProgress
 from reexist.intelligence.depsdev import DepsDevConfig
 from reexist.intelligence.github import GitHubConfig
 from reexist.intelligence.osv import OSVConfig
@@ -39,6 +46,11 @@ from reexist.models import (
     InvestigationStatus,
     utc_now,
 )
+
+
+def _emit_json(payload: object) -> None:
+    """Write one JSON document with portable stdout encoding."""
+    print(json.dumps(payload, indent=2, allow_nan=False))
 
 
 async def run_investigate_command(
@@ -60,11 +72,15 @@ async def run_investigate_command(
         ),
     )
 
-    def on_progress(event: AfterlifeProgressEvent) -> None:
-        if not args.json_output:
-            print(terminal_text(f"[{event.stage}] {event.message}"), file=sys.stderr)
+    progress = None if args.json_output else InvestigationProgress(make_console(stderr=True))
+    details: AfterlifeInvestigationOutput | None = None
+
+    def capture_details(output: AfterlifeInvestigationOutput) -> None:
+        nonlocal details
+        details = output
 
     disabled = getattr(args, "disable_provider", ())
+    cancelled: AfterlifeInvestigationCancelled | None = None
     with ExitStack() as resources:
         db = None
         if not args.no_save:
@@ -76,6 +92,8 @@ async def run_investigate_command(
         )
         if cache is not None:
             cache.purge_expired(now=utc_now() - timedelta(days=7))
+        if progress is not None:
+            resources.enter_context(progress.display())
         try:
             async with open_investigation_pipeline(
                 request,
@@ -86,30 +104,48 @@ async def run_investigate_command(
                 cache=cache,
                 pipeline_factory=pipeline_factory,
             ) as pipeline:
-                result = await pipeline.investigate(request, on_progress=on_progress)
+                if progress is None:
+                    result = await pipeline.investigate(request)
+                else:
+                    result = await pipeline.investigate(
+                        request, on_progress=progress.record, on_details=capture_details
+                    )
         except AfterlifeInvestigationCancelled as exc:
-            if db is not None:
-                InvestigationRepository(db).save_result(request, exc.result)
+            result = exc.result
+            cancelled = exc
+        except (KeyboardInterrupt, asyncio.CancelledError):
+            if progress is not None:
+                progress.finish(InvestigationStatus.CANCELLED)
             raise
+        except Exception:
+            if progress is not None:
+                progress.finish(InvestigationStatus.FAILED)
+            raise
+
+        if progress is not None:
+            progress.finish(result.status)
 
         if db is not None:
             InvestigationRepository(db).save_result(request, result)
 
     if args.json_output:
-        print(result.model_dump_json(indent=2))
+        if cancelled is None:
+            _emit_json(result.model_dump(mode="json"))
     else:
-        print(terminal_text(f"Investigation ID: {result.investigation_id}"))
-        print(f"Status:           {result.status.value}")
-        print(f"Verdict:          {result.verdict.value if result.verdict else 'none'}")
-        print(terminal_text(f"Summary:          {result.summary}"))
-        print(f"Evidence count:   {len(result.evidence)}")
-        if result.unknowns:
-            print(f"Open unknowns:    {len(result.unknowns)}")
-        if result.errors:
-            print(f"Errors:           {len(result.errors)}")
-            for error in result.errors:
-                print(terminal_text(f"  {error.component}: {error.code}"))
+        console = make_console()
+        render_investigation(console, result, repository=request.target_repository, details=details)
+        if details is not None:
+            render_diagnostics(
+                console,
+                details,
+                request.budget,
+                cache_enabled=cache is not None
+                and pipeline_factory is None
+                and "depsdev" not in disabled,
+            )
 
+    if cancelled is not None:
+        raise cancelled
     return 1 if result.status == InvestigationStatus.FAILED else 0
 
 
@@ -139,33 +175,9 @@ async def run_discover_command(
         result = await svc.discover(req)
 
     if args.json_output:
-        print(result.model_dump_json(indent=2))
+        _emit_json(result.model_dump(mode="json"))
     else:
-        print(f"Discovery intent: {result.intent.value}")
-        print(f"Candidates found: {len(result.candidates)} (unverified discovery candidates)")
-        for cand in result.candidates:
-            repo = cand.repository
-            print(
-                terminal_text(
-                    f"- {repo.full_name} "
-                    f"[lang={repo.language or 'unknown'}, "
-                    f"discovery_priority={cand.priority_score}] "
-                    f"{repo.html_url}"
-                )
-            )
-            if cand.priority_reasons:
-                print(terminal_text(f"    why: {'; '.join(cand.priority_reasons[:3])}"))
-        if result.diagnostics.search_cap_hit:
-            print(
-                terminal_text(
-                    f"Search cap encountered in {len(result.diagnostics.partitioned_searches)} "
-                    f"strateg(ies); {result.diagnostics.partitions_executed} bounded "
-                    "date partition(s) sampled."
-                )
-            )
-        if result.partial_info.is_partial:
-            reason = result.partial_info.reason or "bounded/incomplete"
-            print(terminal_text(f"Partial discovery: {reason}"))
+        render_discovery(make_console(), result, request_limit=req.request_budget)
 
     return 1 if (not result.candidates and result.errors) else 0
 
@@ -175,82 +187,77 @@ def run_history_command(args: argparse.Namespace, *, db: SQLiteDatabase) -> int:
     inv_repo = InvestigationRepository(db)
     ev_repo = EvidenceRepository(db)
     sub = args.history_command
+    console = make_console()
+    diagnostics = make_console(stderr=True)
 
     if sub == "list":
         rows = inv_repo.list_investigations(limit=max(1, args.limit))
         if args.json_output:
-            print(json.dumps([r.model_dump(mode="json") for r in rows], indent=2))
-        elif not rows:
-            print("No persisted investigations found.")
+            _emit_json([row.model_dump(mode="json") for row in rows])
         else:
-            for r in rows:
-                print(
-                    terminal_text(
-                        f"{r.investigation_id} | {r.mode.value} | {r.status.value} | "
-                        f"{r.target_repository or '-'} | {r.objective[:50]}"
-                    )
-                )
+            render_history(console, rows)
         return 0
 
     if sub == "show":
         res = inv_repo.get_result(args.investigation_id)
         if res is None:
-            print(
-                terminal_text(f"Investigation '{args.investigation_id}' not found."),
-                file=sys.stderr,
+            diagnostics.print(
+                text(f"Investigation '{args.investigation_id}' not found.", style="error")
             )
             return 1
         if args.json_output:
-            print(res.model_dump_json(indent=2))
+            _emit_json(res.model_dump(mode="json"))
         else:
-            print(terminal_text(f"ID:      {res.investigation_id}"))
-            print(f"Status:  {res.status.value}")
-            print(f"Verdict: {res.verdict.value if res.verdict else 'none'}")
-            print(terminal_text(f"Summary: {res.summary}"))
+            render_investigation(console, res)
         return 0
 
     if sub == "evidence":
         records = ev_repo.list_by_investigation(args.investigation_id)
         if args.json_output:
-            print(json.dumps([rec.model_dump(mode="json") for rec in records], indent=2))
-        elif not records:
-            print("No evidence records found.")
+            _emit_json([record.model_dump(mode="json") for record in records])
         else:
-            for rec in records:
-                print(
-                    terminal_text(
-                        f"[{rec.evidence_id}] ({rec.source_type.value}) "
-                        f"{rec.claim} -> {rec.source_url}"
-                    )
-                )
+            render_evidence(console, records)
         return 0
 
     if sub == "export":
         res = inv_repo.get_result(args.investigation_id)
         if res is None:
-            print(
-                terminal_text(f"Investigation '{args.investigation_id}' not found."),
-                file=sys.stderr,
+            diagnostics.print(
+                text(f"Investigation '{args.investigation_id}' not found.", style="error")
             )
             return 1
-        payload = res.model_dump_json(indent=2)
         if args.output is not None:
             out_path: Path = args.output
-            out_path.write_text(payload, encoding="utf-8")
-            print(terminal_text(f"Exported to {out_path}"))
+            out_path.write_text(res.model_dump_json(indent=2), encoding="utf-8")
+            if args.json_output:
+                _emit_json({"investigation_id": res.investigation_id, "output": str(out_path)})
+            else:
+                console.print(text(f"Exported investigation {res.investigation_id} to {out_path}"))
         else:
-            print(payload)
+            _emit_json(res.model_dump(mode="json"))
         return 0
 
     if sub == "delete":
+        if not args.yes and sys.stdin.isatty():
+            diagnostics.print(
+                text(f"Delete investigation '{args.investigation_id}' and its evidence? [y/N]"),
+                end=" ",
+            )
+            if sys.stdin.readline().strip().casefold() not in {"yes", "y"}:
+                diagnostics.print(text("Deletion cancelled.", style="partial"))
+                if args.json_output:
+                    _emit_json({"investigation_id": args.investigation_id, "deleted": False})
+                return 0
         deleted = inv_repo.delete_investigation(args.investigation_id)
         if not deleted:
-            print(
-                terminal_text(f"Investigation '{args.investigation_id}' not found."),
-                file=sys.stderr,
+            diagnostics.print(
+                text(f"Investigation '{args.investigation_id}' not found.", style="error")
             )
             return 1
-        print(terminal_text(f"Deleted investigation {args.investigation_id}."))
+        if args.json_output:
+            _emit_json({"investigation_id": args.investigation_id, "deleted": True})
+        else:
+            console.print(text(f"Deleted investigation {args.investigation_id}.", style="success"))
         return 0
 
     return 2

@@ -14,6 +14,7 @@ from reexist.afterlife.dependencies import DependencyHealthAssessment, Vulnerabi
 from reexist.afterlife.discovery import DiscoveryResult
 from reexist.afterlife.dormancy import DormancyAssessment
 from reexist.afterlife.history import HistoricalAssessment
+from reexist.afterlife.investigation.budget import BudgetSnapshot
 from reexist.afterlife.licensing import LicenseAssessment
 from reexist.afterlife.recovery import RecoveryAssessment
 from reexist.models import (
@@ -28,6 +29,18 @@ from reexist.models import (
 )
 
 
+class AfterlifeStageState(StrEnum):
+    """Observed execution state of an AFTERLIFE stage."""
+
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    SKIPPED = "skipped"
+    PARTIAL = "partial"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
 class AfterlifeProgressEvent(ReexistBaseModel):
     """Structured progress update emitted during an AFTERLIFE investigation."""
 
@@ -36,6 +49,8 @@ class AfterlifeProgressEvent(ReexistBaseModel):
     repository: str | None = Field(default=None)
     message: str = Field(min_length=1)
     timestamp: AwareDatetime = Field(default_factory=utc_now)
+    state: AfterlifeStageState = AfterlifeStageState.RUNNING
+    budget: BudgetSnapshot | None = None
 
 
 class AfterlifeProviderStatus(StrEnum):
@@ -45,6 +60,7 @@ class AfterlifeProviderStatus(StrEnum):
     DISABLED = "disabled"
     UNAVAILABLE = "unavailable"
     QUERY_FAILED = "query_failed"
+    BUDGET_LIMITED = "budget_limited"
     NOT_APPLICABLE = "not_applicable"
     NO_RELEVANT_FINDINGS = "no_relevant_findings"
 
@@ -75,6 +91,15 @@ class AfterlifeCandidateReport(ReexistBaseModel):
     provider_status: dict[str, AfterlifeProviderStatus] = Field(default_factory=dict)
 
 
+class AfterlifeRunDiagnostics(ReexistBaseModel):
+    """Standalone runtime measurements, where the transport exposes them."""
+
+    budget: BudgetSnapshot | None = None
+    requests_by_provider: dict[str, int] | None = None
+    request_limits: dict[str, int] = Field(default_factory=dict)
+    response_byte_limit: int | None = None
+
+
 class AfterlifeInvestigationOutput(ReexistBaseModel):
     """Complete deterministic output of an AFTERLIFE investigation run."""
 
@@ -87,6 +112,8 @@ class AfterlifeInvestigationOutput(ReexistBaseModel):
     unknowns: list[str] = Field(default_factory=list)
     errors: list[InvestigationError] = Field(default_factory=list)
     partial_info: PartialResultInfo = Field(default_factory=PartialResultInfo)
+    diagnostics: AfterlifeRunDiagnostics | None = None
+    discovery_provider_status: AfterlifeProviderStatus | None = None
     started_at: AwareDatetime = Field(default_factory=utc_now)
     completed_at: AwareDatetime | None = Field(default=None)
 

@@ -15,10 +15,9 @@ dependencies = [
     "pydantic-ai-slim[groq,openai]>=2.80,<3.0",
     "pydantic>=2.10,<3.0",
     "trafilatura>=1.8.0",
+    "rich>=14,<16",
 ]
 # Proposed runtime dependencies (deferred until corresponding phases):
-# - typer (CLI framework)
-# - rich (terminal formatting and dossiers)
 # - tree-sitter (static analysis beyond Python AST)
 
 [project.scripts]
