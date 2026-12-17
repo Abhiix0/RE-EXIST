@@ -65,6 +65,6 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | A19.01 | Completed | PRD reconciliation | Reconcile current implementation with the original PRD and verified coverage · docs(release): reconcile final MVP requirements and implementation |
 | A19.02 | Completed | Distributions | Wheel and sdist contents inspected and both installed in fresh Python 3.12 environments · build(reexist): finalize verified package distribution |
 | A19.03 | Completed | Platforms | Windows 3.12.13 and 3.13.14 passed; no general Linux or macOS runtime was available · test(release): verify installation and platform compatibility |
-| A19.04 | Pending | Release security | — |
+| A19.04 | Completed | Release security | Upgrade patched pytest/asyncio tooling, verify tracked-tree scan and repeat OSV lock query · fix(security): resolve verified release security findings |
 | A19.05 | Pending | Documentation | — |
 | A19.06 | Pending | Release readiness | — |
