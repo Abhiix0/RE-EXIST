@@ -69,6 +69,56 @@ def test_dossier_regenerates_saved_result_and_respects_deletion(tmp_path) -> Non
 
 
 @pytest.mark.asyncio
+async def test_single_attempt_compare_uses_seed_only_and_persists_partial_result(tmp_path) -> None:
+    requests: list[tuple[str, str]] = []
+
+    class RecordingTransport(httpx.MockTransport):
+        def __init__(self, provider: str) -> None:
+            self.provider = provider
+            self.closed = False
+            super().__init__(self._reply)
+
+        def _reply(self, request: httpx.Request) -> httpx.Response:
+            requests.append((self.provider, request.url.path))
+            return httpx.Response(404, json={"message": "Not Found"})
+
+        async def aclose(self) -> None:
+            self.closed = True
+
+    transports: list[RecordingTransport] = []
+
+    def open_transport(provider: str) -> RecordingTransport:
+        transport = RecordingTransport(provider)
+        transports.append(transport)
+        return transport
+
+    db = SQLiteDatabase(tmp_path / "bounded.db")
+    try:
+        db.initialize()
+        runtime = InvestigationRuntime(
+            database=db,
+            github=GitHubConfig(max_retries=0),
+            transports=open_transport,
+            web_search=False,
+        )
+        request = InvestigationRequest(
+            mode="compare",
+            objective="Verify where the original workflow is still needed",
+            target_repository="org/missing",
+            budget={"max_requests": 1, "max_tokens": 1000},
+        )
+        result = await runtime.investigate(request)
+        assert requests == [("github", "/repos/org/missing")]
+        assert transports and all(transport.closed for transport in transports)
+        assert result.partial_info.budget_exhausted
+        assert result.strategy_assessments
+        assert runtime.repository is not None
+        assert len(runtime.repository.list_investigations()) == 1
+    finally:
+        db.close()
+
+
+@pytest.mark.asyncio
 async def test_runtime_request_children_cannot_renew_the_parent_allocation() -> None:
     from reexist.tools.budget import RequestBudgetExhaustedError, RequestBudgetTracker
 

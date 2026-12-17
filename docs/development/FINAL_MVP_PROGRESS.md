@@ -8,7 +8,7 @@ urllib3 SOCKS dependency warning. Checks used the temporary uv cache and a
 workspace-local pytest base directory. F00.02 required zero source fixes.
 
 Phases proceed in order. Each phase depends on the preceding acceptance checks.
-The next implementation checkpoint is J03.01. Commit subjects and hashes in Git
+The next implementation checkpoint is A18.01. Commit subjects and hashes in Git
 identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 
 | Checkpoint | Status | Scope | Verification and commit |
@@ -41,7 +41,7 @@ identify the ledger updates. See the [remaining-work audit](FINAL_MVP_AUDIT.md).
 | J03.03 | Completed | Cancellation and partial results | Preserve completed relationships during cancellation and use only the seed under small budgets · fix(core): preserve bounded investigation lifecycle semantics |
 | J03.04 | Completed | Detailed persistence | Migration 3 stores typed foundation details alongside the parent result and evidence · feat(memory): persist complete cross-foundation investigation results |
 | J03.05 | Completed | History and regeneration | Regenerate dossiers from original requests, results and snapshots without opening providers · feat(memory): unify investigation history and dossier regeneration |
-| J03.06 | Pending | Runtime evaluation | — |
+| J03.06 | Completed | Runtime evaluation | Fixture-backed checks of nested limits, cleanup, migration and dossier regeneration · test(core): verify unified investigation runtime integration |
 | A18.01 | Pending | Command architecture | — |
 | A18.02 | Pending | BEFORELIFE | — |
 | A18.03 | Pending | Shared agent | — |
