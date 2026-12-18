@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from uuid import uuid4
 
 import httpx
 from pydantic import AwareDatetime, Field
 
+from reexist.afterlife.investigation.budget import ResponseByteBudget
+from reexist.afterlife.investigation.runtime import InvestigationTransport
 from reexist.agent.config import ModelProviderConfig, ModelProviderKind
 from reexist.agent.extraction import (
     TextCategory,
@@ -66,9 +68,12 @@ from reexist.tools.research import DDGSWebSearchProvider, WebSearchProvider
 class BeforelifeInvestigationCancelled(asyncio.CancelledError):
     """Cancellation error carrying partial BEFORELIFE investigation findings."""
 
-    def __init__(self, result: InvestigationResult) -> None:
+    def __init__(
+        self, result: InvestigationResult, details: BeforelifeInvestigationOutput | None = None
+    ) -> None:
         super().__init__("BEFORELIFE investigation cancelled.")
         self.result = result
+        self.details = details
 
 
 class BeforelifeInvestigationOutput(ReexistBaseModel):
@@ -265,7 +270,7 @@ class BeforelifePipeline:
                 if batch.partial_info.is_partial:
                     incomplete_stages.extend(batch.partial_info.incomplete_stages)
                 observations = self._extractor.extract_many(
-                    batch.candidates, investigation_id=inv_id
+                    batch.candidates[: request.budget.max_candidates], investigation_id=inv_id
                 )
                 for obs in observations:
                     unknowns.extend(obs.uncertainties)
@@ -433,7 +438,7 @@ class BeforelifePipeline:
         except asyncio.CancelledError as exc:
             output = _build_output(is_partial=True, reason="Investigation cancelled.")
             partial_res = self.to_investigation_result(request, output, cancelled=True)
-            raise BeforelifeInvestigationCancelled(partial_res) from exc
+            raise BeforelifeInvestigationCancelled(partial_res, output) from exc
 
     def to_investigation_result(
         self,
@@ -497,9 +502,17 @@ class BeforelifePipeline:
         request: InvestigationRequest,
         *,
         repository: InvestigationRepository | None = None,
+        on_details: Callable[[BeforelifeInvestigationOutput], None] | None = None,
     ) -> InvestigationResult:
         """Run BL-01..BL-08, return InvestigationResult, and optionally persist via SQLite."""
-        output = await self.run_detailed(request)
+        try:
+            output = await self.run_detailed(request)
+        except BeforelifeInvestigationCancelled as exc:
+            if on_details is not None and exc.details is not None:
+                on_details(exc.details)
+            raise
+        if on_details is not None:
+            on_details(output)
         result = self.to_investigation_result(request, output)
         if repository is not None:
             repository.save_result(request, result)
@@ -515,6 +528,9 @@ async def open_beforelife_pipeline(
     enable_web_search: bool = True,
     http_transport: httpx.AsyncBaseTransport | None = None,
     model_provider: ModelProviderConfig | None = None,
+    request_tracker: RequestBudgetTracker | None = None,
+    response_budget: ResponseByteBudget | None = None,
+    investigation_deadline: float | None = None,
 ) -> AsyncIterator[BeforelifePipeline]:
     """Compose a budget-bounded BEFORELIFE pipeline sharing one RequestBudgetTracker."""
     if (
@@ -523,21 +539,40 @@ async def open_beforelife_pipeline(
         and not request.budget.allow_paid_providers
     ):
         raise ValueError("Credentialed model providers require investigation budget opt-in.")
-    tracker = RequestBudgetTracker.from_investigation_budget(request.budget)
+    tracker = request_tracker or RequestBudgetTracker.from_investigation_budget(request.budget)
+    pypi_cfg = pypi_config or PyPIConfig()
+    local_deadline = asyncio.get_running_loop().time() + request.budget.max_duration_seconds
+    deadline = min(local_deadline, investigation_deadline or local_deadline)
+
+    def transport(provider: str, limit: int) -> httpx.AsyncBaseTransport | None:
+        if request_tracker is None:
+            return http_transport
+        return InvestigationTransport(
+            http_transport or httpx.AsyncHTTPTransport(),
+            tracker,
+            provider,
+            deadline,
+            max_response_bytes=limit,
+            response_budget=response_budget,
+        )
+
     async with AsyncExitStack() as stack:
         gh_cfg = github_config or GitHubConfig.from_env()
         gh_client = await stack.enter_async_context(
-            GitHubClient(gh_cfg, http_transport=http_transport)
+            GitHubClient(gh_cfg, http_transport=transport("github", gh_cfg.max_response_bytes))
         )
         disc_client: GitHubDiscussionsClient | None = None
         if gh_cfg.is_authenticated:
             disc_client = await stack.enter_async_context(
                 GitHubDiscussionsClient(
-                    gh_cfg, budget_tracker=tracker, http_transport=http_transport
+                    gh_cfg,
+                    budget_tracker=tracker,
+                    http_transport=http_transport,
+                    accept_response_bytes=response_budget.accept if response_budget else None,
                 )
             )
         pypi_client = await stack.enter_async_context(
-            PyPIClient(pypi_config or PyPIConfig(), http_transport=http_transport)
+            PyPIClient(pypi_cfg, http_transport=transport("pypi", pypi_cfg.max_response_bytes))
         )
         shared_http = await stack.enter_async_context(
             SharedHttpTransport(
@@ -546,6 +581,7 @@ async def open_beforelife_pipeline(
                 ),
                 http_transport=http_transport,
                 budget_tracker=tracker,
+                accept_response_bytes=response_budget.accept if response_budget else None,
             )
         )
         web_search: WebSearchProvider | None = (

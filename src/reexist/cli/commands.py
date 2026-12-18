@@ -20,7 +20,6 @@ from reexist.afterlife.discovery import (
 from reexist.afterlife.investigation import (
     AfterlifeInvestigationCancelled,
     AfterlifeInvestigationOutput,
-    open_investigation_pipeline,
 )
 from reexist.cli.app import DiscoveryFactory, PipelineFactory
 from reexist.cli.presentation import make_console, text
@@ -29,14 +28,10 @@ from reexist.cli.presentation.discovery import render_discovery
 from reexist.cli.presentation.history import render_evidence, render_history
 from reexist.cli.presentation.investigation import render_investigation
 from reexist.cli.presentation.progress import InvestigationProgress
-from reexist.intelligence.depsdev import DepsDevConfig
 from reexist.intelligence.github import GitHubConfig
-from reexist.intelligence.osv import OSVConfig
-from reexist.intelligence.pypi import PyPIConfig
 from reexist.memory import (
     EvidenceRepository,
     InvestigationRepository,
-    ProviderCache,
     SQLiteDatabase,
 )
 from reexist.models import (
@@ -46,6 +41,7 @@ from reexist.models import (
     InvestigationStatus,
     utc_now,
 )
+from reexist.runtime import FoundationDetails, InvestigationRuntime
 
 
 def _emit_json(payload: object) -> None:
@@ -87,25 +83,27 @@ async def run_investigate_command(
             db = SQLiteDatabase(args.db_path)
             resources.callback(db.close)
             db.initialize()
-        cache = (
-            ProviderCache(db) if db is not None and not getattr(args, "no_cache", False) else None
+        runtime = InvestigationRuntime(
+            database=db,
+            github=config,
+            disabled_providers=frozenset(disabled),
+            use_cache=not getattr(args, "no_cache", False),
         )
+        cache = runtime.cache
         if cache is not None:
             cache.purge_expired(now=utc_now() - timedelta(days=7))
         if progress is not None:
             resources.enter_context(progress.display())
         try:
-            async with open_investigation_pipeline(
+            async with runtime.open_recovery_pipeline(
                 request,
-                github=config,
-                pypi=None if "pypi" in disabled else PyPIConfig(),
-                osv=None if "osv" in disabled else OSVConfig(),
-                depsdev=None if "depsdev" in disabled else DepsDevConfig(),
-                cache=cache,
                 pipeline_factory=pipeline_factory,
             ) as pipeline:
                 if progress is None:
-                    result = await pipeline.investigate(request)
+                    if pipeline_factory is None:
+                        result = await pipeline.investigate(request, on_details=capture_details)
+                    else:
+                        result = await pipeline.investigate(request)
                 else:
                     result = await pipeline.investigate(
                         request, on_progress=progress.record, on_details=capture_details
@@ -126,7 +124,11 @@ async def run_investigate_command(
             progress.finish(result.status)
 
         if db is not None:
-            InvestigationRepository(db).save_result(request, result)
+            assert runtime.repository is not None
+            snapshots = FoundationDetails(afterlife=details) if details is not None else None
+            runtime.repository.save_result(
+                request, result, details_json=snapshots.model_dump_json() if snapshots else None
+            )
 
     if args.json_output:
         if cancelled is None:

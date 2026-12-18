@@ -426,3 +426,112 @@ def test_unsupported_critical_claim_caps_confidence(missing: bool) -> None:
     assert confidence.level is ConfidenceLevel.INSUFFICIENT
     assert confidence.independent_evidence_count == 5
     assert any("lack source-backed evidence" in item for item in confidence.missing_information)
+
+
+def test_weight_sensitivity_preserves_strong_creation_over_solved_problem() -> None:
+    scorer = OpportunityScorer()
+    records = [_evidence(index) for index in range(1, 6)]
+    strong = _result(evidence=records, beforelife_assessment=_assessment(records))
+    solved = _result(evidence=records, beforelife_assessment=_assessment(records, sufficient=True))
+    scores = [scorer.score_opportunity(result) for result in (strong, solved)]
+
+    def adjusted_total(score: ScoreBreakdown, demand_shift: float) -> float:
+        weights = dict(score.weights)
+        weights[ScoreDimension.DEMAND_EVIDENCE] += demand_shift
+        weights[ScoreDimension.UNMET_NEED] -= demand_shift
+        measurements = {
+            ScoreDimension.DEMAND_EVIDENCE: score.demand_evidence_score,
+            ScoreDimension.UNMET_NEED: score.unmet_need_score,
+            ScoreDimension.TECHNICAL_FEASIBILITY: score.technical_feasibility_score,
+            ScoreDimension.COMPETITIVE_DIFFERENTIATION: score.competitive_differentiation_score,
+            ScoreDimension.EFFORT_FEASIBILITY: score.effort_feasibility_score,
+            ScoreDimension.LONG_TERM_USEFULNESS: score.long_term_usefulness_score,
+        }
+        return sum(
+            weights[dimension] * (50 if value is None else value)
+            for dimension, value in measurements.items()
+        )
+
+    for shift in (-0.05, 0.0, 0.05):
+        assert adjusted_total(scores[0], shift) > adjusted_total(scores[1], shift)
+    assert scorer.score_opportunity(_result()).weighted_total is None
+
+
+def test_stale_demand_limits_high_confidence_without_downgrading_technical_evidence() -> None:
+    updated = [_evidence(index) for index in range(1, 6)]
+    older = datetime(2025, 1, 1, tzinfo=UTC)
+    stale = [record.model_copy(update={"published_at": older}) for record in updated]
+    evaluator = ConfidenceEvaluator()
+    assert (
+        evaluator.evaluate_confidence(
+            _result(evidence=updated, beforelife_assessment=_assessment(updated))
+        ).level
+        is ConfidenceLevel.HIGH
+    )
+    uncertain = evaluator.evaluate_confidence(
+        _result(evidence=stale, beforelife_assessment=_assessment(stale))
+    )
+    assert uncertain.level is ConfidenceLevel.MODERATE
+    assert any("recent publication date" in item for item in uncertain.missing_information)
+    technical_confidence = evaluator.evaluate_confidence(
+        _result(mode=InvestigationMode.AFTERLIFE, evidence=stale)
+    )
+    assert technical_confidence.level is ConfidenceLevel.HIGH
+
+
+def test_unattributed_alternative_gap_cannot_justify_extend() -> None:
+    evidence = _evidence(1)
+    fake_reference = evidence.to_reference().model_copy(
+        update={"source_url": _evidence(2).source_url}
+    )
+    alternative = AlternativeSolution(
+        name="Lockfile tool",
+        summary="Actively maintained lockfile checker.",
+        maintenance_status=MaintenanceStatus.ACTIVE,
+        gaps=["Windows support"],
+        evidence_refs=[fake_reference],
+    )
+    result = _result(evidence=[evidence], alternatives=[alternative], feasibility=_feasibility())
+    confidence = ConfidenceAssessment(
+        level=ConfidenceLevel.MODERATE,
+        source_reliability_summary="One relevant source was verified.",
+        independent_evidence_count=1,
+        rationale="The technical context supports a limited assessment.",
+    )
+    verdict = VerdictResolver().resolve_verdict(result, ScoreBreakdown(), confidence)
+    assert verdict.verdict is UnifiedVerdict.INVESTIGATE
+
+
+def test_comparison_preserves_tradeoffs_from_an_unselected_recovery_option() -> None:
+    from reexist.afterlife.investigation.models import AfterlifeCandidateReport
+    from reexist.agent.strategy_assessments import evaluate_strategies
+
+    evidence = _evidence(1)
+    beforelife = _result(evidence=[evidence])
+    afterlife = _result(mode=InvestigationMode.AFTERLIFE, evidence=[evidence])
+    result = _result(mode=InvestigationMode.COMPARE, evidence=[evidence])
+    report = AfterlifeCandidateReport.model_validate(
+        {
+            "repository": "org/tool",
+            "recovery": {
+                "repository": "org/tool",
+                "technical_summary": "The current runtime requires changes.",
+                "strategy_options": [
+                    {
+                        "strategy": "modernize",
+                        "suitability_summary": "Repair an outdated integration before deployment.",
+                        "pros": ["Removes legacy runtime dependence."],
+                        "cons": ["Requires compatibility tests."],
+                    }
+                ],
+            },
+        }
+    )
+    options = evaluate_strategies(result, beforelife, afterlife, recovery_report=report)
+    modernization = next(item for item in options if item.strategy is UnifiedVerdict.MODERNIZE)
+    assert modernization.repository == "org/tool"
+    assert modernization.score is None
+    assert modernization.tradeoffs == [
+        "Removes legacy runtime dependence.",
+        "Requires compatibility tests.",
+    ]

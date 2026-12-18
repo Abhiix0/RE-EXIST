@@ -31,7 +31,8 @@ from reexist.models import (
     ScoreBreakdown,
     UnifiedVerdict,
 )
-from reexist.models.investigation import ComparisonSynthesis
+from reexist.models.cross_lifecycle import CrossLifecycleDiscovery
+from reexist.models.investigation import ComparisonSynthesis, StrategyAssessment
 
 
 class DossierFinding(ReexistBaseModel):
@@ -105,6 +106,8 @@ class DossierComparison(ReexistBaseModel):
 
     coverage: Literal["incomplete", "both_foundations_completed", "unreported"]
     synthesis: ComparisonSynthesis | None = None
+    relationships: CrossLifecycleDiscovery | None = None
+    strategies: list[StrategyAssessment] = Field(default_factory=list)
 
 
 class DossierDiagnostic(ReexistBaseModel):

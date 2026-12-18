@@ -92,6 +92,21 @@ MIGRATIONS: list[tuple[int, str]] = [
         ALTER TABLE evidence_records ADD COLUMN is_contradictory INTEGER NOT NULL DEFAULT 0;
         """,
     ),
+    (
+        3,
+        """
+        ALTER TABLE investigations ADD COLUMN details_json TEXT;
+        """,
+    ),
+    (
+        4,
+        """
+        CREATE TABLE developer_profile (
+            profile_id INTEGER PRIMARY KEY CHECK (profile_id = 1),
+            profile_json TEXT NOT NULL
+        );
+        """,
+    ),
 ]
 
 

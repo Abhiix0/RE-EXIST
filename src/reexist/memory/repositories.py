@@ -165,6 +165,8 @@ class InvestigationRepository:
         self,
         request: InvestigationRequest,
         result: InvestigationResult,
+        *,
+        details_json: str | None = None,
     ) -> None:
         """Atomically persist or update an InvestigationResult (partial or completed) + evidence."""
         now_iso = utc_now().isoformat()
@@ -181,12 +183,13 @@ class InvestigationRepository:
                 INSERT INTO investigations (
                     investigation_id, request_id, mode, status,
                     target_repository, objective, request_json,
-                    result_json, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    result_json, created_at, updated_at, details_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(investigation_id) DO UPDATE SET
                     mode = excluded.mode,
                     status = excluded.status,
                     result_json = excluded.result_json,
+                    details_json = COALESCE(excluded.details_json, investigations.details_json),
                     updated_at = excluded.updated_at
                 """,
                 (
@@ -200,9 +203,22 @@ class InvestigationRepository:
                     stored_result.model_dump_json(),
                     result.started_at.isoformat(),
                     now_iso,
+                    details_json,
                 ),
             )
             self._evidence._upsert_in_conn(conn, result.investigation_id, records)
+
+    def get_details_json(self, investigation_id: str) -> str | None:
+        """Retrieve optional foundation details from the same investigation record."""
+        row = (
+            self._db.connect()
+            .execute(
+                "SELECT details_json FROM investigations WHERE investigation_id = ?",
+                (investigation_id,),
+            )
+            .fetchone()
+        )
+        return str(row["details_json"]) if row and row["details_json"] is not None else None
 
     def get_result(self, investigation_id: str) -> InvestigationResult | None:
         """Retrieve a persisted InvestigationResult by ID, or None if not found."""
@@ -214,6 +230,27 @@ class InvestigationRepository:
         if row is None or row["result_json"] is None:
             return None
         return InvestigationResult.model_validate_json(row["result_json"])
+
+    def get_saved(
+        self, investigation_id: str
+    ) -> tuple[InvestigationRequest, InvestigationResult, str | None] | None:
+        """Read the original request, result and optional details in one snapshot."""
+        row = (
+            self._db.connect()
+            .execute(
+                "SELECT request_json, result_json, details_json FROM investigations "
+                "WHERE investigation_id = ?",
+                (investigation_id,),
+            )
+            .fetchone()
+        )
+        if row is None or row["result_json"] is None:
+            return None
+        return (
+            InvestigationRequest.model_validate_json(row["request_json"]),
+            InvestigationResult.model_validate_json(row["result_json"]),
+            row["details_json"],
+        )
 
     def list_investigations(
         self,

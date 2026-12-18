@@ -76,7 +76,7 @@ class _BoundedResponseStream(httpx.AsyncByteStream):
         await self._stream.aclose()
 
 
-class _InvestigationTransport(httpx.AsyncBaseTransport):
+class InvestigationTransport(httpx.AsyncBaseTransport):
     """Count only requests passed to the underlying HTTP transport."""
 
     def __init__(
@@ -173,6 +173,9 @@ async def open_investigation_pipeline(
     max_total_response_bytes: int = 16_000_000,
     transport_factory: Callable[[str], httpx.AsyncBaseTransport | None] | None = None,
     pipeline_factory: Callable[[GitHubClient], AfterlifePipeline] | None = None,
+    request_tracker: RequestBudgetTracker | None = None,
+    shared_response_budget: ResponseByteBudget | None = None,
+    investigation_deadline: float | None = None,
 ) -> AsyncIterator[AfterlifePipeline]:
     """Open the configured clients and close them in reverse order on exit.
 
@@ -184,13 +187,14 @@ async def open_investigation_pipeline(
         update={"request_budget": min(github_config.request_budget, request.budget.max_requests)}
     )
 
-    tracker = RequestBudgetTracker.from_investigation_budget(request.budget)
-    response_budget = ResponseByteBudget(max_total_response_bytes)
-    deadline = asyncio.get_running_loop().time() + request.budget.max_duration_seconds
+    tracker = request_tracker or RequestBudgetTracker.from_investigation_budget(request.budget)
+    response_budget = shared_response_budget or ResponseByteBudget(max_total_response_bytes)
+    local_deadline = asyncio.get_running_loop().time() + request.budget.max_duration_seconds
+    deadline = min(local_deadline, investigation_deadline or local_deadline)
 
     def transport(provider: str, max_response_bytes: int) -> httpx.AsyncBaseTransport:
         delegate = transport_factory(provider) if transport_factory is not None else None
-        return _InvestigationTransport(
+        return InvestigationTransport(
             delegate if delegate is not None else httpx.AsyncHTTPTransport(),
             tracker,
             provider,

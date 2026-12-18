@@ -3,6 +3,8 @@
 Status: Provisional foundation contracts (Phase 00).
 """
 
+from enum import StrEnum
+from typing import Literal, Self
 from uuid import uuid4
 
 from pydantic import AwareDatetime, Field, field_validator, model_validator
@@ -14,7 +16,8 @@ from reexist.models.assessments import (
     OpportunityVerdict,
     ScoreBreakdown,
 )
-from reexist.models.beforelife import OpportunityAssessment
+from reexist.models.beforelife import DemandAssessment, OpportunityAssessment
+from reexist.models.cross_lifecycle import CrossLifecycleDiscovery
 from reexist.models.enums import (
     ConfidenceLevel,
     ErrorSeverity,
@@ -102,6 +105,44 @@ class ComparisonSynthesis(ReexistBaseModel):
     uncertainties: list[str] = Field(default_factory=list)
 
 
+class StrategyApplicability(StrEnum):
+    ELIGIBLE = "eligible"
+    BLOCKED = "blocked"
+    INSUFFICIENT = "insufficient"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class StrategyAssessment(ReexistBaseModel):
+    """A strategy's own findings and eligibility within a comparison."""
+
+    strategy: UnifiedVerdict
+    foundation: Literal[InvestigationMode.BEFORELIFE, InvestigationMode.AFTERLIFE] | None = None
+    repository: str | None = None
+    applicability: StrategyApplicability
+    rationale: str = Field(min_length=1)
+    evidence_refs: list[EvidenceReference] = Field(default_factory=list)
+    counterevidence_refs: list[EvidenceReference] = Field(default_factory=list)
+    feasibility: FeasibilityAssessment | None = None
+    demand: DemandAssessment | None = None
+    differentiation: list[str] = Field(default_factory=list)
+    alternatives: list[AlternativeSolution] = Field(default_factory=list)
+    risks: list[Risk] = Field(default_factory=list)
+    estimated_effort: str | None = None
+    tradeoffs: list[str] = Field(default_factory=list)
+    blockers: list[str] = Field(default_factory=list)
+    confidence: ConfidenceAssessment | None = None
+    score: ScoreBreakdown | None = None
+    unknowns: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _validate_assessment(self) -> Self:
+        if self.applicability is StrategyApplicability.NOT_APPLICABLE and self.score is not None:
+            raise ValueError("A non-applicable strategy cannot have an opportunity score.")
+        if self.applicability is StrategyApplicability.ELIGIBLE and self.blockers:
+            raise ValueError("An eligible strategy cannot have hard blockers.")
+        return self
+
+
 class InvestigationResult(ReexistBaseModel):
     """Unified output contract produced by BEFORELIFE and AFTERLIFE workflows."""
 
@@ -130,6 +171,8 @@ class InvestigationResult(ReexistBaseModel):
     confidence_assessment: ConfidenceAssessment | None = Field(default=None)
     opportunity_verdict: OpportunityVerdict | None = Field(default=None)
     comparison_synthesis: ComparisonSynthesis | None = Field(default=None)
+    cross_lifecycle: CrossLifecycleDiscovery | None = None
+    strategy_assessments: list[StrategyAssessment] = Field(default_factory=list)
     started_at: AwareDatetime = Field(default_factory=utc_now)
     completed_at: AwareDatetime | None = Field(default=None)
 

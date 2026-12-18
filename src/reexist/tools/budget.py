@@ -35,10 +35,11 @@ class RequestBudgetExhaustedError(HttpTransportError):
 class RequestBudgetTracker:
     """Thread/async-safe mutable runtime request counter shared across all providers."""
 
-    def __init__(self, max_requests: int) -> None:
+    def __init__(self, max_requests: int, *, parent: RequestBudgetTracker | None = None) -> None:
         if max_requests < 0:
             raise ValueError("max_requests must be >= 0.")
         self._max_requests = max_requests
+        self._parent = parent
         self._requests_used = 0
         self._lock = asyncio.Lock()
         self._component_counts: dict[str, int] = defaultdict(int)
@@ -61,12 +62,13 @@ class RequestBudgetTracker:
     @property
     def remaining_requests(self) -> int:
         """Remaining outbound HTTP attempts permitted."""
-        return max(0, self._max_requests - self._requests_used)
+        remaining = max(0, self._max_requests - self._requests_used)
+        return min(remaining, self._parent.remaining_requests) if self._parent else remaining
 
     @property
     def is_exhausted(self) -> bool:
         """Return True when no remaining request budget is available."""
-        return self._requests_used >= self._max_requests
+        return self.remaining_requests == 0
 
     @property
     def usage_by_component(self) -> dict[str, int]:
@@ -84,6 +86,8 @@ class RequestBudgetTracker:
                     requests_used=self._requests_used,
                     component=component,
                 )
+            if self._parent is not None:
+                await self._parent.consume(component=component, cost=cost)
             self._requests_used += cost
             self._component_counts[component] += cost
             return self._requests_used

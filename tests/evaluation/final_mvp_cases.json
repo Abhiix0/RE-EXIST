@@ -1,0 +1,116 @@
+{
+  "as_of": "2026-12-17",
+  "provenance": "Deterministic synthetic records. example.org URLs are fixture identities rather than observations of public projects.",
+  "cases": [
+    {
+      "id": "current-problem",
+      "foundation": "beforelife",
+      "strategy": "build",
+      "applicability": "eligible",
+      "description": "recent independent reports and a creation gap",
+      "url": "https://example.org/reexist-evaluation/current-problem",
+      "expected": "build",
+      "contradictions": 0
+    },
+    {
+      "id": "validated-recovery",
+      "foundation": "afterlife",
+      "strategy": "revive",
+      "applicability": "eligible",
+      "description": "documented demand and compatible recovery",
+      "url": "https://example.org/reexist-evaluation/validated-recovery",
+      "expected": "revive",
+      "contradictions": 0
+    },
+    {
+      "id": "legacy-runtime",
+      "foundation": "compare",
+      "strategy": "modernize",
+      "applicability": "eligible",
+      "description": "relevant implementation and bounded update",
+      "url": "https://example.org/reexist-evaluation/legacy-runtime",
+      "expected": "modernize",
+      "contradictions": 0
+    },
+    {
+      "id": "workflow-redesign",
+      "foundation": "compare",
+      "strategy": "reimagine",
+      "applicability": "eligible",
+      "description": "new implementation of the validated workflow",
+      "url": "https://example.org/reexist-evaluation/workflow-redesign",
+      "expected": "reimagine",
+      "contradictions": 0
+    },
+    {
+      "id": "verified-extension",
+      "foundation": "compare",
+      "strategy": "extend",
+      "applicability": "eligible",
+      "description": "maintained option with an evidenced gap",
+      "url": "https://example.org/reexist-evaluation/verified-extension",
+      "expected": "extend",
+      "contradictions": 0
+    },
+    {
+      "id": "bounded-experiment",
+      "foundation": "beforelife",
+      "strategy": "prototype",
+      "applicability": "eligible",
+      "description": "scope appropriate for a demand experiment",
+      "url": "https://example.org/reexist-evaluation/bounded-experiment",
+      "expected": "prototype",
+      "contradictions": 0
+    },
+    {
+      "id": "closed-permission",
+      "foundation": "afterlife",
+      "strategy": "revive",
+      "applicability": "blocked",
+      "description": "documented permission restriction",
+      "url": "https://example.org/reexist-evaluation/closed-permission",
+      "expected": "investigate",
+      "contradictions": 0
+    },
+    {
+      "id": "maintained-successor",
+      "foundation": "compare",
+      "strategy": "pass",
+      "applicability": "eligible",
+      "description": "evaluated maintained solution covers the workflow",
+      "url": "https://example.org/reexist-evaluation/maintained-successor",
+      "expected": "pass",
+      "contradictions": 0
+    },
+    {
+      "id": "stable-archive",
+      "foundation": "afterlife",
+      "strategy": "preserve",
+      "applicability": "eligible",
+      "description": "stable software can be retained without changes",
+      "url": "https://example.org/reexist-evaluation/stable-archive",
+      "expected": "preserve",
+      "contradictions": 0
+    },
+    {
+      "id": "sparse-evidence",
+      "foundation": "explore",
+      "strategy": "investigate",
+      "applicability": "insufficient",
+      "description": "indirect and incomplete observations",
+      "url": "https://example.org/reexist-evaluation/sparse-evidence",
+      "expected": "investigate",
+      "contradictions": 0
+    },
+    {
+      "id": "conflicted-research",
+      "foundation": "compare",
+      "strategy": "revive",
+      "applicability": "eligible",
+      "description": "support remains in conflict with an independent source",
+      "url": "https://example.org/reexist-evaluation/conflicted-research",
+      "expected": "investigate",
+      "contradictions": 1
+    }
+  ]
+}

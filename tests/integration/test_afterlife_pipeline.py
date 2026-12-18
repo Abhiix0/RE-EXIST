@@ -35,6 +35,7 @@ from reexist.models import (
     UnifiedVerdict,
     utc_now,
 )
+from reexist.runtime import InvestigationRuntime
 
 
 def _make_gh_transport(
@@ -426,8 +427,8 @@ def test_cli_uses_provider_composition(
 
     monkeypatch.setattr(
         commands,
-        "open_investigation_pipeline",
-        partial(open_investigation_pipeline, transport_factory=transport_factory),
+        "InvestigationRuntime",
+        partial(InvestigationRuntime, transports=transport_factory),
     )
     connection = ["--db-path", str(tmp_path / "integrated.sqlite3")]
     args = [*connection, "afterlife", "investigate", "org/tool", "--json"]
@@ -507,8 +508,8 @@ def test_cli_persists_research_cache_and_keeps_retrieval_time(
 
     monkeypatch.setattr(
         commands,
-        "open_investigation_pipeline",
-        partial(open_investigation_pipeline, transport_factory=transport_factory),
+        "InvestigationRuntime",
+        partial(InvestigationRuntime, transports=transport_factory),
     )
     args = [
         "--db-path",
@@ -595,8 +596,8 @@ def test_cli_cancellation_persists_discovered_evidence(
 
     monkeypatch.setattr(
         commands,
-        "open_investigation_pipeline",
-        partial(open_investigation_pipeline, transport_factory=transport),
+        "InvestigationRuntime",
+        partial(InvestigationRuntime, transports=transport),
     )
     db = ["--db-path", str(tmp_path / "cancelled.sqlite3")]
     optional_providers = [

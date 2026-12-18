@@ -32,6 +32,7 @@ from reexist.models import (
     InvestigationRequest,
     InvestigationStatus,
 )
+from reexist.runtime import InvestigationRuntime
 
 # ---------------------------------------------------------------------------
 # Shared fixtures
@@ -205,8 +206,8 @@ def test_investigation_history_persists_across_database_restart(
 
     monkeypatch.setattr(
         commands,
-        "open_investigation_pipeline",
-        functools_partial(open_investigation_pipeline, transport_factory=transport_factory),
+        "InvestigationRuntime",
+        functools_partial(InvestigationRuntime, transports=transport_factory),
     )
     args = [
         "--db-path",
@@ -241,10 +242,10 @@ def test_evidence_records_round_trip_through_sqlite(
 
     monkeypatch.setattr(
         commands,
-        "open_investigation_pipeline",
+        "InvestigationRuntime",
         functools_partial(
-            open_investigation_pipeline,
-            transport_factory=lambda p: (
+            InvestigationRuntime,
+            transports=lambda p: (
                 _minimal_github_handler()
                 if p == "github"
                 else httpx.MockTransport(lambda r: httpx.Response(200, json={}))
@@ -285,10 +286,10 @@ def test_json_export_produces_valid_parseable_json(
 
     monkeypatch.setattr(
         commands,
-        "open_investigation_pipeline",
+        "InvestigationRuntime",
         functools_partial(
-            open_investigation_pipeline,
-            transport_factory=lambda p: (
+            InvestigationRuntime,
+            transports=lambda p: (
                 _minimal_github_handler()
                 if p == "github"
                 else httpx.MockTransport(lambda r: httpx.Response(200, json={}))
@@ -339,10 +340,10 @@ def test_history_delete_removes_investigation_and_evidence(
 
     monkeypatch.setattr(
         commands,
-        "open_investigation_pipeline",
+        "InvestigationRuntime",
         functools_partial(
-            open_investigation_pipeline,
-            transport_factory=lambda p: (
+            InvestigationRuntime,
+            transports=lambda p: (
                 _minimal_github_handler()
                 if p == "github"
                 else httpx.MockTransport(lambda r: httpx.Response(200, json={}))
@@ -418,8 +419,8 @@ def test_cache_reuse_skips_depsdev_on_second_run(
 
     monkeypatch.setattr(
         commands,
-        "open_investigation_pipeline",
-        functools_partial(open_investigation_pipeline, transport_factory=transport_factory),
+        "InvestigationRuntime",
+        functools_partial(InvestigationRuntime, transports=transport_factory),
     )
     shared_args = [
         "--db-path",
@@ -489,8 +490,8 @@ def test_no_cache_flag_bypasses_cache_reads_and_writes(
 
     monkeypatch.setattr(
         commands,
-        "open_investigation_pipeline",
-        functools_partial(open_investigation_pipeline, transport_factory=transport_factory),
+        "InvestigationRuntime",
+        functools_partial(InvestigationRuntime, transports=transport_factory),
     )
     db_path = str(tmp_path / "nocache.sqlite3")
     base_args = [
@@ -532,8 +533,8 @@ def test_request_budget_exhaustion_produces_partial_result(
 
     monkeypatch.setattr(
         commands,
-        "open_investigation_pipeline",
-        functools_partial(open_investigation_pipeline, transport_factory=transport_factory),
+        "InvestigationRuntime",
+        functools_partial(InvestigationRuntime, transports=transport_factory),
     )
     # 3 requests is fewer than the minimum needed for a full investigation.
     args = [
@@ -624,8 +625,8 @@ def test_all_ecosystem_providers_disabled_produces_github_only_result(
 
     monkeypatch.setattr(
         commands,
-        "open_investigation_pipeline",
-        functools_partial(open_investigation_pipeline, transport_factory=transport_factory),
+        "InvestigationRuntime",
+        functools_partial(InvestigationRuntime, transports=transport_factory),
     )
     args = [
         "--db-path",
@@ -661,10 +662,10 @@ def test_missing_repository_produces_failed_result_with_error(
     """Investigating a repository that returns 404 produces a FAILED result."""
     monkeypatch.setattr(
         commands,
-        "open_investigation_pipeline",
+        "InvestigationRuntime",
         functools_partial(
-            open_investigation_pipeline,
-            transport_factory=lambda p: _minimal_github_handler(fail_repo=True),
+            InvestigationRuntime,
+            transports=lambda p: _minimal_github_handler(fail_repo=True),
         ),
     )
     args = [
@@ -700,10 +701,10 @@ def test_cancellation_persists_partial_evidence_to_database(
     """Cancellation during static inspection preserves prior evidence in SQLite."""
     monkeypatch.setattr(
         commands,
-        "open_investigation_pipeline",
+        "InvestigationRuntime",
         functools_partial(
-            open_investigation_pipeline,
-            transport_factory=lambda p: _minimal_github_handler(cancel_on_tree=True),
+            InvestigationRuntime,
+            transports=lambda p: _minimal_github_handler(cancel_on_tree=True),
         ),
     )
     db_path = str(tmp_path / "cancelled.sqlite3")
@@ -857,10 +858,10 @@ def test_no_save_flag_skips_sqlite_persistence(
 
     monkeypatch.setattr(
         commands,
-        "open_investigation_pipeline",
+        "InvestigationRuntime",
         functools_partial(
-            open_investigation_pipeline,
-            transport_factory=lambda p: (
+            InvestigationRuntime,
+            transports=lambda p: (
                 _minimal_github_handler()
                 if p == "github"
                 else httpx.MockTransport(lambda r: httpx.Response(200, json={}))

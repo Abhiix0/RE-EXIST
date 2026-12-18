@@ -103,6 +103,8 @@ class PublicWebRetriever:
         dns_resolver: DnsResolverFn | None = _default_dns_resolve,
         component: str = "research.retrieval",
     ) -> None:
+        if transport.config.follow_redirects:
+            raise ValueError("Public webpage retrieval requires redirects to be disabled.")
         self._transport = transport
         self._deadline_seconds = deadline_seconds
         self._max_body_chars = max_body_chars

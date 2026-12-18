@@ -1,5 +1,8 @@
 """Epistemic confidence independent of suitability."""
 
+from datetime import timedelta
+
+from reexist.evidence.references import EvidenceIndex
 from reexist.models import (
     ClaimEpistemicStatus,
     ConfidenceAssessment,
@@ -7,6 +10,7 @@ from reexist.models import (
     InvestigationResult,
     InvestigationStatus,
 )
+from reexist.models.evidence import CURRENT_DEMAND_WINDOW
 from reexist.scoring.evidence import independent_records, reliable_observation
 
 
@@ -14,6 +18,7 @@ class ConfidenceEvaluator:
     """Assess provenance, adequacy and contradictions according to PRD section 15."""
 
     def evaluate_confidence(self, result: InvestigationResult) -> ConfidenceAssessment:
+        index = EvidenceIndex(result.evidence)
         independent = independent_records(result.evidence)
         reliable = [record for record in independent if reliable_observation(record)]
         contradictions = independent_records(
@@ -21,7 +26,9 @@ class ConfidenceEvaluator:
         )
         if result.comparison_synthesis and result.comparison_synthesis.contradictory_evidence:
             disputed = {
-                ref.evidence_id for ref in result.comparison_synthesis.contradictory_evidence
+                ref.evidence_id
+                for ref in result.comparison_synthesis.contradictory_evidence
+                if index.resolve(ref) is not None
             }
             # If the merge identifies a dispute with no individually flagged
             # item, retain that uncertainty as one unresolved conflict.
@@ -38,24 +45,37 @@ class ConfidenceEvaluator:
         if result.partial_info.incomplete_stages:
             missing.append("One or more investigation stages are incomplete.")
 
-        refs: set[str] = set()
+        refs = []
         if result.beforelife_assessment is not None:
-            refs.update(
-                ref.evidence_id
-                for ref in result.beforelife_assessment.demand.supporting_evidence_refs
-            )
+            demand_refs = result.beforelife_assessment.demand.supporting_evidence_refs
+            refs.extend(demand_refs)
+            reference_time = result.completed_at or result.started_at
+            publication_dates = [
+                record.published_at or (record.metadata.published_at if record.metadata else None)
+                for ref in demand_refs
+                if (record := index.resolve(ref)) is not None
+            ]
+            if demand_refs and not any(
+                date is not None and timedelta(0) <= reference_time - date <= CURRENT_DEMAND_WINDOW
+                for date in publication_dates
+            ):
+                missing.append("Independent demand observations lack a recent publication date.")
         if result.feasibility is not None:
-            refs.update(ref.evidence_id for ref in result.feasibility.evidence_refs)
-        support_ids = {
-            record.evidence_id
-            for record in result.evidence
-            if record.epistemic_status
-            in {
+            refs.extend(result.feasibility.evidence_refs)
+        missing_refs = any(
+            (record := index.resolve(ref)) is None
+            or record.epistemic_status
+            not in {
                 ClaimEpistemicStatus.VERIFIED_OBSERVATION,
                 ClaimEpistemicStatus.REASONABLE_INFERENCE,
             }
-        }
-        missing_refs = refs - support_ids
+            for ref in refs
+        )
+        if result.comparison_synthesis:
+            missing_refs |= any(
+                index.resolve(ref) is None
+                for ref in result.comparison_synthesis.contradictory_evidence
+            )
         if missing_refs:
             missing.append("One or more assessment references lack source-backed evidence.")
 
