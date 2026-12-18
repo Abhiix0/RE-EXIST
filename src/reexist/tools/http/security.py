@@ -40,7 +40,12 @@ def validate_http_url(url: str) -> str:
         raise HttpSecurityError("URL must not be empty.")
     if any(ch in cleaned for ch in ("\r", "\n", "\x00")):
         raise HttpSecurityError("URL must not contain control or newline characters.")
-    parsed = urlparse(cleaned)
+    try:
+        parsed = urlparse(cleaned)
+        if parsed.username is not None or parsed.password is not None:
+            raise HttpSecurityError("Credentials in request URLs are prohibited.")
+    except ValueError as exc:
+        raise HttpSecurityError("Invalid HTTP URL.") from exc
     if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
         raise HttpSecurityError(f"Unsupported or invalid HTTP URL: {redact_url(cleaned)}")
     return cleaned
@@ -62,8 +67,10 @@ def redact_url(url: str) -> str:
         parsed = urlparse(url)
     except ValueError:
         return "<invalid-url>"
+    netloc = parsed.netloc.rsplit("@", 1)[-1]
+    parsed = parsed._replace(netloc=netloc, fragment="")
     if not parsed.query:
-        return url
+        return urlunparse(parsed)
     pairs = parse_qsl(parsed.query, keep_blank_values=True)
     redacted_pairs = [
         (k, "[REDACTED]" if k.lower() in _SENSITIVE_QUERY_KEYS else v) for k, v in pairs

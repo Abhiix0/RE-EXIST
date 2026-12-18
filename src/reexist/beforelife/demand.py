@@ -13,6 +13,7 @@ from reexist.models import (
     EvidenceReference,
     ProblemSeverity,
 )
+from reexist.models.evidence import CURRENT_DEMAND_WINDOW
 
 _RESOLUTION_CUES = (
     "fixed in",
@@ -60,7 +61,9 @@ class DemandValidator:
 
         timestamps = [obs.published_at for obs in observations if obs.published_at is not None]
         latest_at = max(timestamps) if timestamps else None
-        recent_count = sum(1 for ts in timestamps if (now - ts) <= timedelta(days=180))
+        recent_count = sum(
+            1 for ts in timestamps if timedelta(0) <= now - ts <= CURRENT_DEMAND_WINDOW
+        )
         stale_only = bool(timestamps) and recent_count == 0
 
         if not timestamps:

@@ -39,8 +39,9 @@ Tests are organized into three suites under `tests/`:
 Use pytest markers (`@pytest.mark.unit`, `@pytest.mark.integration`, `@pytest.mark.evaluation`) where appropriate. Foundation and CI tests must never require external API keys or live network access.
 
 Model integration tests run the configured SDKs against a mock HTTP transport.
-See the [B12 handoff](docs/agent/B12_HANDOFF.md) for optional local inference and
-the [B13 handoff](docs/agent/B13_HANDOFF.md) for deterministic scoring fixtures.
+See the [runtime review](docs/integration/INVESTIGATION_RUNTIME.md) for budgets
+and persistence, and the [intelligence evaluation](docs/evaluation/FINAL_INTELLIGENCE_EVALUATION.md)
+for deterministic fixtures and optional provider checks.
 
 ## Code Quality Standards
 
@@ -51,5 +52,6 @@ the [B13 handoff](docs/agent/B13_HANDOFF.md) for deterministic scoring fixtures.
 
 ## Open-Source License Status
 
-A `LICENSE` file is intentionally omitted during Phase 00. Both developers should review and approve either **Apache-2.0** (recommended for explicit patent protection) or **MIT** before the first public release.
+The first public release requires explicit review and approval of its license.
+See the [release readiness report](docs/release/MVP_RELEASE_READINESS.md).
 

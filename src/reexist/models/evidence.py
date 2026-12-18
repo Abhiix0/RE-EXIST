@@ -3,11 +3,13 @@
 Status: Provisional foundation contracts (Phase 00).
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from pydantic import AnyUrl, AwareDatetime, BaseModel, ConfigDict, Field
 
 from reexist.models.enums import ClaimEpistemicStatus, EvidenceReliability, SourceType
+
+CURRENT_DEMAND_WINDOW = timedelta(days=180)
 
 
 def utc_now() -> datetime:

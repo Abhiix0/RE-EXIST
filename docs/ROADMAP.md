@@ -11,15 +11,15 @@ This roadmap aligns the Phase 00 engineering foundation with the phases defined 
 | **A15** | Standalone AFTERLIFE integration hardening and provider handoff | Implemented with live coverage limits | Abhi |
 | **P00 (PRD)** | Competitive research, feasibility, and scope validation | Pending | Shared |
 | **P01** | Lock shared data contracts and architecture decisions | Pending | Shared |
-| **P02** | Research tools, evidence storage, and provider integrations (GitHub, PyPI, deps.dev, OSV) | Standalone providers verified. Shared integration pending. | Shared / Abhi |
+| **P02** | Research tools, evidence storage, and provider integrations (GitHub, PyPI, deps.dev, OSV) | Integrated with shared request budgets and SQLite. Provider coverage varies. | Shared / Abhi |
 | **P03-A** | `BEFORELIFE` module (problem discovery, clustering, demand validation, alternatives, MVP) | **Completed** (B01–B10) | Developer B |
 | **P03-B** | `AFTERLIFE` module (repository discovery, dormancy classification, archaeology, license, recovery) | **Completed** (A01–A16). Agent integration via `AgentOrchestrator` ready. | Abhi |
-| **P04** | Single-agent orchestration and investigation budget controls | **B11/B12 implemented**: environment configuration, shared execution, and opt-in model-assisted classification. | Developer B / Shared |
-| **P05** | Cross-lifecycle intelligence and strategy comparison (`EXPLORE`, `COMPARE`) | B12 compares foundation proposals and cross-links evidence from the same investigation. Broader cross-lifecycle discovery remains pending. | Shared |
-| **P06** | Opportunity scoring, confidence evaluation, and dossier generation | B13 deterministic assessment and B16 evidence-backed dossier exports implemented. Empirical calibration is pending. | Developer B / Shared |
-| **P07** | Full `reexist` CLI, local SQLite persistence, and user feedback loop | A17 Rich AFTERLIFE CLI and local history ready for integration review. Unified CLI and feedback remain pending. | Abhi |
-| **P08** | Security hardening and real-world evaluation suite | A15 standalone checks complete. Shared and extended live checks pending. | Shared |
-| **P09** | Final documentation, license selection, packaging, and initial release | Pending | Shared / Abhi |
+| **P04** | Single-agent orchestration and investigation budget controls | Shared production runtime, bounded linked research and opt-in model-assisted classification implemented. | Shared |
+| **P05** | Cross-lifecycle intelligence and strategy comparison (`EXPLORE`, `COMPARE`) | Fixture-backed linked discovery and strategy assessments. Live smoke coverage stopped at the seed allocation. | Shared |
+| **P06** | Opportunity scoring, confidence evaluation, and dossier generation | Evidence-backed exports and fixture calibration verified. Empirical calibration remains open. | Shared |
+| **P07** | Full `reexist` CLI, local SQLite persistence, and user feedback loop | Both foundations, linked research, history, dossiers, preferences and feedback exposed in the CLI. | Shared |
+| **P08** | Security hardening and real-world evaluation suite | Offline security and intelligence regressions passed. Public provider smoke coverage and optional inference restrictions documented. | Shared |
+| **P09** | Final documentation, license selection, packaging, and initial release | Windows builds and clean installs verified. Candidate awaits developer acceptance and public release decisions. | Shared / Abhi |
 
 ## Parallel Development Readiness
 

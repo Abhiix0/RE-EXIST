@@ -7,7 +7,7 @@ import pytest
 
 from reexist.afterlife.investigation import open_investigation_pipeline
 from reexist.afterlife.investigation.budget import ResponseByteBudget
-from reexist.afterlife.investigation.runtime import _InvestigationTransport
+from reexist.afterlife.investigation.runtime import InvestigationTransport
 from reexist.intelligence.depsdev import DepsDevConfig
 from reexist.intelligence.github import (
     GitHubBudgetExhaustedError,
@@ -83,12 +83,12 @@ async def test_concurrent_providers_share_the_last_network_attempt() -> None:
 
     async with (
         httpx.AsyncClient(
-            transport=_InvestigationTransport(
+            transport=InvestigationTransport(
                 httpx.MockTransport(handler), tracker, "github", deadline
             ),
         ) as github,
         httpx.AsyncClient(
-            transport=_InvestigationTransport(
+            transport=InvestigationTransport(
                 httpx.MockTransport(handler), tracker, "osv", deadline
             ),
         ) as osv,
@@ -158,7 +158,7 @@ async def test_runtime_bounds_streaming_responses_before_buffering() -> None:
         return httpx.Response(200, stream=StreamingResponse())
 
     async with httpx.AsyncClient(
-        transport=_InvestigationTransport(
+        transport=InvestigationTransport(
             httpx.MockTransport(handler),
             tracker,
             "github",
